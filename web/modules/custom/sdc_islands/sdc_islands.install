@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the sdc_islands module.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_uninstall().
+ */
+function sdc_islands_uninstall(bool $is_syncing): void {
+  // The SSR circuit breaker keeps the failure state of each target here.
+  \Drupal::keyValue('sdc_islands.ssr_circuit_breaker')->deleteAll();
+}

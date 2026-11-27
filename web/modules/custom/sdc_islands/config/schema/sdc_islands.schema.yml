@@ -1,0 +1,69 @@
+sdc_islands.ssr:
+  type: config_object
+  label: 'Server rendering settings'
+  constraints:
+    FullyValidatable: ~
+  mapping:
+    transport:
+      type: string
+      label: 'Server rendering transport'
+      constraints:
+        PluginExists:
+          manager: plugin.manager.sdc_islands.ssr_transport
+          interface: 'Drupal\sdc_islands\SsrTransport\SsrTransportInterface'
+    runtime:
+      type: string
+      label: 'Server rendering runtime'
+      constraints:
+        PluginExists:
+          manager: plugin.manager.sdc_islands.ssr_runtime
+          interface: 'Drupal\sdc_islands\SsrRuntime\SsrRuntimeInterface'
+    timeout:
+      type: float
+      label: 'Server rendering timeout in seconds'
+      constraints:
+        Range:
+          min: 0.1
+    page_budget:
+      type: float
+      label: 'Server rendering time budget per page in seconds'
+      constraints:
+        Range:
+          min: 0.1
+    breaker_ttl:
+      type: integer
+      label: 'Seconds a failing server rendering target is skipped before it is tried again'
+      constraints:
+        Range:
+          min: 1
+    fetch_replay:
+      type: boolean
+      label: 'Prefetch plain fetch() requests during server rendering'
+    fetch_prefixes:
+      type: sequence
+      label: 'Path prefixes whose same-origin requests may be prefetched'
+      sequence:
+        type: string
+        label: 'Path prefix'
+        constraints:
+          NotBlank: []
+
+# The settings of one SsrRuntime plugin (SsrRuntimeBase), in the config object
+# its configName() returns. Runtimes of other modules use this type for their
+# own object.
+sdc_islands.ssr_runtime_settings:
+  type: config_object
+  label: 'Server rendering runtime settings'
+  constraints:
+    FullyValidatable: ~
+  mapping:
+    executable:
+      type: string
+      label: 'Executable, started by the CLI transport'
+    sidecar_endpoint:
+      type: string
+      label: 'Sidecar endpoint; empty switches server rendering off'
+
+# This module's runtimes: sdc_islands.ssr_runtime.<plugin ID>.
+sdc_islands.ssr_runtime.*:
+  type: sdc_islands.ssr_runtime_settings

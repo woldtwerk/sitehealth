@@ -1,0 +1,8 @@
+{
+  "name": "@workspace/asset_pipeline",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "esbuild": "catalog:"
+  }
+}

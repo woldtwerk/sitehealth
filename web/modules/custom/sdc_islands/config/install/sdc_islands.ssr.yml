@@ -1,0 +1,9 @@
+transport: sidecar
+runtime: node
+timeout: 2.0
+page_budget: 6.0
+breaker_ttl: 30
+fetch_replay: true
+fetch_prefixes:
+  - '/jsonapi/'
+  - '/system/menu/'

@@ -1,0 +1,9 @@
+name: 'SDC islands: virtual templates'
+type: module
+description: 'Renders JS-backed components that ship no NAME.twig: their template is a synthesized {{ island() }}.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': sdc_islands_virtual_template
+'interface translation server pattern': modules/custom/sdc_islands/modules/sdc_islands_virtual_template/translations/%language.po
+dependencies:
+  - sdc_islands:sdc_islands

@@ -1,0 +1,23 @@
+{
+  // Editor/LSP view of the framework-agnostic browser code. The compiler reads
+  // this file too (src/TypeScript/TsconfigReader.php of asset_pipeline):
+  // decorator options come from here (and "extends"). Renderer modules extend
+  // it with their framework's settings (jsx, import map specifiers).
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "skipLibCheck": true,
+    "paths": {
+      // The idle/visible scheduling, imported by the browser libraries of
+      // renderer modules (ImportMapHooks maps it).
+      "@sdc-islands/directives": ["./js/directives.ts"]
+    }
+  },
+  // Unlike "include", "files" is inherited by the renderer modules and their
+  // demos, so every tsconfig below this one knows side-effect CSS imports and
+  // the global Drupal.t() / Drupal.formatPlural().
+  "files": ["css.d.ts", "drupal.d.ts"],
+  "include": ["../../../../globals.d.ts", "js/**/*.ts"],
+  "exclude": ["node_modules", "ssr"]
+}

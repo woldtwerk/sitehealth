@@ -1,0 +1,7 @@
+asset_pipeline.settings:
+  path: '/admin/config/development/asset-pipeline'
+  defaults:
+    _form: '\Drupal\asset_pipeline\Form\SettingsForm'
+    _title: 'Asset pipeline'
+  requirements:
+    _permission: 'administer site configuration'

@@ -1,0 +1,16 @@
+# German translation of importmap_polyfill.
+msgid ""
+msgstr ""
+"Project-Id-Version: importmap_polyfill\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# importmap_polyfill.info.yml
+msgid "Import map polyfill"
+msgstr "Import-Map-Polyfill"
+
+msgid "Polyfills the import map API of Drupal core issue #3398525 (MR !16912): importmap entries in *.libraries.yml, one import map script per page, hook_importmap_alter(). Remove it once core ships the API."
+msgstr "Polyfill für die Import-Map-API aus dem Drupal-Core-Issue #3398525 (MR !16912): importmap-Einträge in *.libraries.yml, ein Import-Map-Script pro Seite, hook_importmap_alter(). Entfernen, sobald Core die API mitbringt."

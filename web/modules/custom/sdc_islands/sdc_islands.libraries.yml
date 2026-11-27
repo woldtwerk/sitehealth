@@ -1,0 +1,31 @@
+# The scheduling of the idle and visible client directives, shared by the
+# browser libraries of all renderer modules as the bare specifier
+# "@sdc-islands/directives". ImportMapHooks points the entry at the compiled
+# module; a library that imports it depends on this one, so attaching it
+# preloads the module.
+directives:
+  importmap:
+    imports:
+      '@sdc-islands/directives': js/directives.ts
+
+# client="idle" / "visible" loaders for Canvas' Astro islands, which Canvas'
+# Astro bundle does not ship. Shared by every renderer of #type astro_island
+# (Preact, Vue, …): attach it from IslandRendererInterface::libraries() for
+# those directives. Header, so the loaders are registered before the page is
+# interactive; depends on Canvas' hydration script, which defines the element
+# and Astro.load/only, and on the shared scheduling above. Only attach it
+# where Canvas is installed (every astro_island renderer depends on it).
+astro_directives:
+  header: true
+  js:
+    js/astro-directives.ts: { attributes: { type: module } }
+  dependencies:
+    - canvas/astro.hydration
+    - sdc_islands/directives
+
+# Unmounts the islands htmx removes: Astro only does so on a view transition.
+# Needs no htmx object; it listens for the event on the document. Attached
+# with every island (IslandRendererBase::libraries()).
+htmx_unmount:
+  js:
+    js/htmx-unmount.ts: { attributes: { type: module } }

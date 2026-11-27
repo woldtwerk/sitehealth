@@ -1,0 +1,220 @@
+services:
+  logger.channel.asset_pipeline:
+    parent: logger.channel_base
+    arguments: ['asset_pipeline']
+
+  plugin.manager.asset_pipeline.transpiler:
+    class: Drupal\asset_pipeline\Transpiler\TranspilerPluginManager
+    parent: default_plugin_manager
+    arguments: ['@config.factory', '@logger.channel.asset_pipeline']
+  Drupal\asset_pipeline\Transpiler\TranspilerPluginManager: '@plugin.manager.asset_pipeline.transpiler'
+
+  plugin.manager.asset_pipeline.minifier:
+    class: Drupal\asset_pipeline\Minifier\MinifierPluginManager
+    parent: default_plugin_manager
+    arguments: ['@config.factory', '@logger.channel.asset_pipeline']
+  Drupal\asset_pipeline\Minifier\MinifierPluginManager: '@plugin.manager.asset_pipeline.minifier'
+
+  plugin.manager.asset_pipeline.source_compiler:
+    class: Drupal\asset_pipeline\SourceCompiler\SourceCompilerPluginManager
+    parent: default_plugin_manager
+    arguments: ['@asset_pipeline.options_factory', '@request_stack']
+  Drupal\asset_pipeline\SourceCompiler\SourceCompilerPluginManager: '@plugin.manager.asset_pipeline.source_compiler'
+
+  plugin.manager.asset_pipeline.css_preprocessor:
+    class: Drupal\asset_pipeline\CssPreprocessor\CssPreprocessorPluginManager
+    parent: default_plugin_manager
+  Drupal\asset_pipeline\CssPreprocessor\CssPreprocessorPluginManager: '@plugin.manager.asset_pipeline.css_preprocessor'
+
+  # Core's optimizers run first (CSS) or for unmarked assets (JS); the CSS
+  # preprocessors run per file on top, the selected Minifier plugin once per
+  # aggregate (CSS) or per file (JS).
+  asset_pipeline.css_optimizer:
+    class: Drupal\asset_pipeline\Optimizer\CssOptimizer
+    decorates: asset.css.optimizer
+    arguments:
+      [
+        '@.inner',
+        '@plugin.manager.asset_pipeline.css_preprocessor',
+        '@logger.channel.asset_pipeline',
+      ]
+  asset_pipeline.css_collection_optimizer:
+    class: Drupal\asset_pipeline\Optimizer\CssCollectionOptimizer
+    decorates: asset.css.collection_optimizer
+    arguments:
+      ['@.inner', '@plugin.manager.asset_pipeline.minifier', '@logger.channel.asset_pipeline']
+  asset_pipeline.js_optimizer:
+    class: Drupal\asset_pipeline\Optimizer\JsOptimizer
+    decorates: asset.js.optimizer
+    arguments:
+      ['@.inner', '@plugin.manager.asset_pipeline.minifier', '@logger.channel.asset_pipeline']
+
+  # Invalidates the cached asset lists when the minifier selection changes.
+  asset_pipeline.settings_subscriber:
+    class: Drupal\asset_pipeline\EventSubscriber\SettingsSubscriber
+    arguments: ['@cache_tags.invalidator']
+    tags:
+      - { name: event_subscriber }
+
+  # Dev mode only: rebuilds stale compiled stylesheets early in the request.
+  asset_pipeline.dev_mode_subscriber:
+    class: Drupal\asset_pipeline\EventSubscriber\DevModeSubscriber
+    arguments:
+      [
+        '@asset_pipeline.options_factory',
+        '@plugin.manager.asset_pipeline.css_preprocessor',
+        '@asset_pipeline.current_build',
+      ]
+    tags:
+      - { name: event_subscriber }
+
+  # The one reader of the asset_pipeline_* settings.php keys and of the
+  # transform/build options.
+  asset_pipeline.options_factory:
+    class: Drupal\asset_pipeline\Transpiler\OptionsFactory
+    arguments: ['@config.factory', '@settings', '@asset_pipeline.tsconfig_reader', '%app.root%']
+  Drupal\asset_pipeline\Transpiler\OptionsFactory: '@asset_pipeline.options_factory'
+
+  asset_pipeline.tsconfig_reader:
+    class: Drupal\asset_pipeline\TypeScript\TsconfigReader
+    arguments: ['%app.root%']
+  Drupal\asset_pipeline\TypeScript\TsconfigReader: '@asset_pipeline.tsconfig_reader'
+
+  # The esbuild binary. Other modules may decorate it, e.g. to transform
+  # without a process.
+  asset_pipeline.esbuild:
+    class: Drupal\asset_pipeline\Esbuild\BinaryEsbuild
+    arguments: ['%app.root%', '@settings', '@asset_pipeline.options_factory']
+  Drupal\asset_pipeline\Esbuild\EsbuildInterface: '@asset_pipeline.esbuild'
+
+  asset_pipeline.entry_collector:
+    class: Drupal\asset_pipeline\Build\EntryCollector
+    arguments:
+      [
+        '@library.discovery',
+        '@module_handler',
+        '@theme_handler',
+        '@logger.channel.asset_pipeline',
+        '%app.root%',
+        '@plugin.manager.asset_pipeline.source_compiler',
+      ]
+  Drupal\asset_pipeline\Build\EntryCollector: '@asset_pipeline.entry_collector'
+
+  asset_pipeline.manifest_storage:
+    class: Drupal\asset_pipeline\Manifest\ManifestStorage
+    arguments:
+      [
+        '@cache.asset_chain',
+        '@cache_tags.invalidator',
+        '@file_system',
+        '@logger.channel.asset_pipeline',
+      ]
+  Drupal\asset_pipeline\Manifest\ManifestStorage: '@asset_pipeline.manifest_storage'
+
+  # Publishes compiled files flat into core's aggregate directories.
+  asset_pipeline.output_store:
+    class: Drupal\asset_pipeline\Build\OutputStore
+    arguments: ['@file_system']
+  Drupal\asset_pipeline\Build\OutputStore: '@asset_pipeline.output_store'
+
+  asset_pipeline.builder:
+    class: Drupal\asset_pipeline\Build\Builder
+    arguments:
+      [
+        '@asset_pipeline.entry_collector',
+        '@plugin.manager.asset_pipeline.transpiler',
+        '@asset_pipeline.options_factory',
+        '@asset_pipeline.tsconfig_reader',
+        '@asset_pipeline.manifest_storage',
+        '@asset_pipeline.output_store',
+        '@file_system',
+        '@lock',
+        '@cache.default',
+        '@logger.channel.asset_pipeline',
+        '%app.root%',
+        '@asset_pipeline.stylesheet_compiler',
+        '@cache_tags.invalidator',
+        '@plugin.manager.asset_pipeline.source_compiler',
+        '@library.discovery',
+        '@module_handler',
+      ]
+  Drupal\asset_pipeline\Build\Builder: '@asset_pipeline.builder'
+
+  # The current build; builds on demand when there is none, and in dev mode
+  # when it is stale.
+  asset_pipeline.current_build:
+    class: Drupal\asset_pipeline\Build\CurrentBuild
+    arguments:
+      [
+        '@asset_pipeline.manifest_storage',
+        '@asset_pipeline.builder',
+        '@asset_pipeline.options_factory',
+        '@plugin.manager.asset_pipeline.transpiler',
+        '%app.root%',
+        '@request_stack',
+      ]
+  Drupal\asset_pipeline\Build\CurrentBuild: '@asset_pipeline.current_build'
+
+  # Compiles the sources of build-time CSS preprocessors during a build.
+  asset_pipeline.stylesheet_compiler:
+    class: Drupal\asset_pipeline\Stylesheet\StylesheetCompiler
+    arguments:
+      [
+        '@asset_pipeline.entry_collector',
+        '@plugin.manager.asset_pipeline.css_preprocessor',
+        '@asset_pipeline.options_factory',
+        '@file_system',
+        '@file_url_generator',
+        '@logger.channel.asset_pipeline',
+        '%app.root%',
+      ]
+  Drupal\asset_pipeline\Stylesheet\StylesheetCompiler: '@asset_pipeline.stylesheet_compiler'
+
+  # Swaps those sources for the compiled files in hook_css_alter().
+  asset_pipeline.stylesheet_swapper:
+    class: Drupal\asset_pipeline\Stylesheet\StylesheetSwapper
+    arguments:
+      [
+        '@asset_pipeline.current_build',
+        '@asset_pipeline.builder',
+        '@asset_pipeline.options_factory',
+        '@plugin.manager.asset_pipeline.css_preprocessor',
+        '@logger.channel.asset_pipeline',
+        '%app.root%',
+      ]
+  Drupal\asset_pipeline\Stylesheet\StylesheetSwapper: '@asset_pipeline.stylesheet_swapper'
+
+  # The successor of render-time compiling: a manifest lookup.
+  asset_pipeline.asset_url_resolver:
+    class: Drupal\asset_pipeline\Asset\AssetUrlResolver
+    arguments:
+      [
+        '@asset_pipeline.current_build',
+        '@file_url_generator',
+        '@logger.channel.asset_pipeline',
+        '%app.root%',
+      ]
+  Drupal\asset_pipeline\Asset\AssetUrlResolver: '@asset_pipeline.asset_url_resolver'
+
+  asset_pipeline.js_collection_renderer:
+    class: Drupal\asset_pipeline\Asset\JsCollectionRenderer
+    decorates: asset.js.collection_renderer
+    arguments:
+      [
+        '@.inner',
+        '@asset_pipeline.asset_url_resolver',
+        '@plugin.manager.asset_pipeline.source_compiler',
+      ]
+
+  # Copies npm packages of node_modules import map entries into public files.
+  asset_pipeline.package_vendor:
+    class: Drupal\asset_pipeline\Vendor\PackageVendor
+    arguments:
+      [
+        '%app.root%',
+        '@file_system',
+        '@file_url_generator',
+        '@logger.channel.asset_pipeline',
+        '@lock',
+      ]
+  Drupal\asset_pipeline\Vendor\PackageVendor: '@asset_pipeline.package_vendor'

@@ -1,0 +1,5 @@
+name: 'SDC islands import map test'
+type: module
+description: 'Adds import map entries per renderer through hook_sdc_islands_import_map_alter() and counts the calls.'
+package: Testing
+core_version_requirement: ^11.3

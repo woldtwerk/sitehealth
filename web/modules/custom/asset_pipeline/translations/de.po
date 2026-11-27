@@ -1,0 +1,172 @@
+# German translation of asset_pipeline.
+#
+# Strings that Drupal core already translates ("Available") and product
+# names (esbuild) are left out, so importing this file does not override
+# core's translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: asset_pipeline\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# asset_pipeline.info.yml
+msgid "Asset pipeline"
+msgstr "Asset-Pipeline"
+
+msgid "Builds TS/TSX/JSX sources of libraries and components into content-hashed ES modules and minifies aggregated CSS and JavaScript, with pluggable transpilers, minifiers and CSS preprocessors."
+msgstr "Baut TS-/TSX-/JSX-Quellen von Libraries und Komponenten zu ES-Modulen mit Inhalts-Hash und minifiziert aggregiertes CSS und JavaScript, mit austauschbaren Transpilern, Minifizierern und CSS-Präprozessoren."
+
+# asset_pipeline.links.menu.yml
+msgid "The transpiler that builds TS/TSX/JSX sources."
+msgstr "Der Transpiler, der TS-/TSX-/JSX-Quellen baut."
+
+# Form\SettingsForm
+msgid "Transpiler"
+msgstr "Transpiler"
+
+msgid "Bundles the .ts/.tsx/.jsx sources of libraries and components into ES modules. A change takes effect with the next build: run <code>drush asset-pipeline:build</code> (dev mode rebuilds by itself)."
+msgstr "Bündelt die .ts-/.tsx-/.jsx-Quellen von Libraries und Komponenten zu ES-Modulen. Eine Änderung wirkt ab dem nächsten Build: <code>drush asset-pipeline:build</code> ausführen (im Dev-Modus wird automatisch neu gebaut)."
+
+msgid "Not available here; esbuild builds instead while it is selected."
+msgstr "Hier nicht verfügbar; solange er ausgewählt ist, baut esbuild."
+
+msgid "@transpiler settings"
+msgstr "Einstellungen für @transpiler"
+
+# Plugin\Transpiler
+msgid "A static Go binary: bundles all entries in one run, typically well below a second."
+msgstr "Ein statisches Go-Binary: bündelt alle Einstiegspunkte in einem Lauf, meist in deutlich unter einer Sekunde."
+
+msgid "Asset pipeline: esbuild"
+msgstr "Asset-Pipeline: esbuild"
+
+msgid "Missing"
+msgstr "Fehlt"
+
+msgid "The esbuild binary is missing: run <code>pnpm install</code> or set <code>$settings['asset_pipeline_esbuild']</code>."
+msgstr "Das esbuild-Binary fehlt: <code>pnpm install</code> ausführen oder <code>$settings['asset_pipeline_esbuild']</code> setzen."
+
+# Hook\RequirementsHooks
+msgid "Asset pipeline: transpiler"
+msgstr "Asset-Pipeline: Transpiler"
+
+msgid "The configured transpiler \"@configured\" is missing or not available, so @used builds instead."
+msgstr "Der konfigurierte Transpiler „@configured“ fehlt oder ist nicht verfügbar, deshalb baut @used."
+
+msgid "Configured on <a href=\":url\">the asset pipeline settings page</a>."
+msgstr "Eingestellt auf der <a href=\":url\">Einstellungsseite der Asset-Pipeline</a>."
+
+msgid "Asset pipeline: build"
+msgstr "Asset-Pipeline: Build"
+
+msgid "Dev mode is on: sources are rebuilt when they change."
+msgstr "Der Dev-Modus ist an: Quellen werden bei Änderungen neu gebaut."
+
+msgid "The last build failed"
+msgstr "Der letzte Build ist fehlgeschlagen"
+
+msgid "@message Run \"drush asset-pipeline:build\" to see the full output."
+msgstr "@message Mit „drush asset-pipeline:build“ die vollständige Ausgabe ansehen."
+
+msgid "No build"
+msgstr "Kein Build"
+
+msgid "Run \"drush asset-pipeline:build\" during deployment. Until then the first request that needs a compiled module builds once."
+msgstr "„drush asset-pipeline:build“ beim Deployment ausführen. Bis dahin baut die erste Anfrage, die ein kompiliertes Modul braucht, einmalig."
+
+msgid "Build @id (@count entries, @stylesheets stylesheets, @transpiler, @date)"
+msgstr "Build @id (@count Einstiegspunkte, @stylesheets Stylesheets, @transpiler, @date)"
+
+msgid "The transpiler or the build options changed since this build; run \"drush asset-pipeline:build\"."
+msgstr "Transpiler oder Build-Optionen haben sich seit diesem Build geändert; „drush asset-pipeline:build“ ausführen."
+
+msgid "Directories: @js and @css."
+msgstr "Verzeichnisse: @js und @css."
+
+# config/schema/asset_pipeline.schema.yml
+msgid "Asset pipeline settings"
+msgstr "Einstellungen der Asset-Pipeline"
+
+msgid "Minifiers of aggregated files"
+msgstr "Minifizierung aggregierter Dateien"
+
+msgid "CSS minifier"
+msgstr "CSS-Minifizierung"
+
+msgid "JavaScript minifier"
+msgstr "JavaScript-Minifizierung"
+
+# Plugin\Validation\Constraint\MinifierAssetTypeConstraint
+msgctxt "Validation"
+msgid "Minifier supports the asset type"
+msgstr "Minifizierung unterstützt den Asset-Typ"
+
+msgid "The '@plugin_id' minifier cannot minify @asset_type."
+msgstr "Die Minifizierung „@plugin_id“ kann kein @asset_type minifizieren."
+
+# Plugin\Minifier\CoreMinifier, Plugin\Minifier\EsbuildMinifier
+msgid "Drupal core"
+msgstr "Drupal-Kernsystem"
+
+msgid "Drupal core's own minification."
+msgstr "Die Minifizierung des Drupal-Kernsystems."
+
+msgid "Minifies with esbuild: the binary, unless a module replaces how esbuild runs."
+msgstr "Minifiziert mit esbuild: als Binärdatei, sofern kein Modul ersetzt, wie esbuild läuft."
+
+msgid "Asset pipeline: esbuild minifier"
+msgstr "Asset-Pipeline: esbuild-Minifizierung"
+
+msgid "The esbuild binary is missing; Drupal core minifies instead. Run pnpm install."
+msgstr "Die esbuild-Binärdatei fehlt; stattdessen minifiziert das Drupal-Kernsystem. Führen Sie pnpm install aus."
+
+# Hook\PerformanceFormHooks
+msgid "Minifies aggregated CSS files after Drupal core has inlined @import rules and rewritten url() paths."
+msgstr "Minifiziert aggregierte CSS-Dateien, nachdem das Drupal-Kernsystem @import-Regeln eingebunden und url()-Pfade umgeschrieben hat."
+
+msgid "Minifies aggregated JavaScript files instead of Drupal core."
+msgstr "Minifiziert aggregierte JavaScript-Dateien anstelle des Drupal-Kernsystems."
+
+msgid "Not available here; Drupal core minifies instead while it is selected."
+msgstr "Hier nicht verfügbar; solange sie ausgewählt ist, minifiziert stattdessen das Drupal-Kernsystem."
+
+msgid "@minifier settings"
+msgstr "Einstellungen für @minifier"
+
+# Hook\RequirementsHooks
+msgid "Asset pipeline: CSS minifier"
+msgstr "Asset-Pipeline: CSS-Minifizierung"
+
+msgid "Asset pipeline: JavaScript minifier"
+msgstr "Asset-Pipeline: JavaScript-Minifizierung"
+
+msgid "The configured minifier \"@configured\" is missing or not available, so Drupal core minifies instead."
+msgstr "Die eingestellte Minifizierung „@configured“ fehlt oder ist nicht verfügbar, daher minifiziert stattdessen das Drupal-Kernsystem."
+
+msgid "Configured on <a href=\":url\">the performance page</a>."
+msgstr "Eingestellt auf der <a href=\":url\">Performance-Seite</a>."
+
+msgid "Build @id: @count stylesheets failed to compile"
+msgstr "Build @id: @count Stylesheets konnten nicht kompiliert werden"
+
+msgid "@sources are left out of pages. Check the log and run \"drush asset-pipeline:build\"."
+msgstr "@sources werden auf Seiten weggelassen. Prüfen Sie das Protokoll und führen Sie „drush asset-pipeline:build“ aus."
+
+# SourceCompiler\NodeSourceCompilerBase
+msgid "Asset pipeline: @label compiler"
+msgstr "Asset-Pipeline: Compiler für @label"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
+msgid "The Node.js executable \"@executable\" was not found. Set $settings['asset_pipeline_node'] in settings.php or put Node.js in the PATH of the PHP process; until then sources of this compiler cannot be built."
+msgstr "Das Node.js-Programm „@executable“ wurde nicht gefunden. $settings['asset_pipeline_node'] in settings.php setzen oder Node.js in den PATH des PHP-Prozesses legen; bis dahin können die Quellen dieses Compilers nicht gebaut werden."
+
+msgid "Not working"
+msgstr "Funktioniert nicht"
+
+msgid "The transform module @module could not be loaded; its packages may be missing. Run \"drush asset-pipeline:build\" to see the error."
+msgstr "Das Transform-Modul @module konnte nicht geladen werden; möglicherweise fehlen seine Pakete. Führen Sie „drush asset-pipeline:build“ aus, um den Fehler zu sehen."

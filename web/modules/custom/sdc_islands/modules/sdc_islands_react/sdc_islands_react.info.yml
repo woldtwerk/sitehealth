@@ -1,0 +1,11 @@
+name: 'SDC islands: React'
+type: module
+description: 'React 19 islands as SDC islands: NAME.react.tsx is compiled with React bundled in, server-rendered with react-dom and hydrated in the browser at the moment the client directive names.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': sdc_islands_react
+'interface translation server pattern': modules/custom/sdc_islands/modules/sdc_islands_react/translations/%language.po
+dependencies:
+  - asset_pipeline:asset_pipeline
+  - canvas:canvas
+  - sdc_islands:sdc_islands

@@ -1,0 +1,7 @@
+name: 'Asset pipeline test compiler'
+type: module
+description: 'Provides a SourceCompiler plugin whose transform module needs nothing but esbuild.'
+package: Testing
+core_version_requirement: ^11.3
+dependencies:
+  - asset_pipeline:asset_pipeline

@@ -1,0 +1,13 @@
+name: 'SDC islands'
+type: module
+description: 'Renders SDCs as server-rendered islands through pluggable SSR transports, runtimes and island renderers (renderer modules: sdc_islands_preact, sdc_islands_lit), and hydrates them with client directives.'
+package: Custom
+core_version_requirement: ^11.3
+configure: sdc_islands.ssr_settings
+'interface translation project': sdc_islands
+'interface translation server pattern': modules/custom/sdc_islands/translations/%language.po
+dependencies:
+  - asset_pipeline:asset_pipeline
+  - importmap_polyfill:importmap_polyfill
+  # #type astro_island and canvas/astro.hydration (IslandRendererBase).
+  - canvas:canvas

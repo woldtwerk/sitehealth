@@ -1,0 +1,7 @@
+name: 'SDC islands test'
+type: module
+description: 'Provides an SsrTransport and an SsrRuntime plugin whose availability is switched through state, and two IslandRenderer plugins listed against their weight.'
+package: Testing
+core_version_requirement: ^11.3
+dependencies:
+  - sdc_islands:sdc_islands

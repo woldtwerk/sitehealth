@@ -1,0 +1,16 @@
+services:
+  # {{ island() }} for JS-backed components without a NAME.twig file. The SDC
+  # plugin manager gets it as its last argument
+  # (SdcIslandsVirtualTemplateServiceProvider).
+  sdc_islands_virtual_template.virtual_twig:
+    class: Drupal\sdc_islands_virtual_template\Component\VirtualTwigTemplate
+    arguments: ['@sdc_islands.component_source']
+  Drupal\sdc_islands_virtual_template\Component\VirtualTwigTemplate: '@sdc_islands_virtual_template.virtual_twig'
+
+  # Returns the synthesized source for those virtual template names. Tags of
+  # the decorated service are inherited, so this stays a twig.loader at core's
+  # priority.
+  sdc_islands_virtual_template.component_twig_loader:
+    class: Drupal\sdc_islands_virtual_template\Template\VirtualComponentLoader
+    decorates: Drupal\Core\Template\Loader\ComponentLoader
+    arguments: ['@.inner', '@plugin.manager.sdc', '@sdc_islands_virtual_template.virtual_twig']

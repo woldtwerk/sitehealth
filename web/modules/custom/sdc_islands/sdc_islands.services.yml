@@ -1,0 +1,211 @@
+services:
+  logger.channel.sdc_islands:
+    parent: logger.channel_base
+    arguments: ['sdc_islands']
+
+  # The map for #attached['import_maps'] and for SSR: the page map plus the
+  # entries of hook_sdc_islands_import_map_alter(), cached in cache.data.
+  sdc_islands.import_map:
+    class: Drupal\sdc_islands\ImportMap\ImportMap
+    arguments:
+      [
+        '@module_handler',
+        '@importmap_polyfill.resolver',
+        '@asset_pipeline.asset_url_resolver',
+        '@request_stack',
+        '@cache.data',
+        '@theme.manager',
+      ]
+  Drupal\sdc_islands\ImportMap\ImportMap: '@sdc_islands.import_map'
+
+  plugin.manager.sdc_islands.ssr_transport:
+    class: Drupal\sdc_islands\SsrTransport\SsrTransportPluginManager
+    parent: default_plugin_manager
+    arguments: ['@config.factory', '@logger.channel.sdc_islands']
+  Drupal\sdc_islands\SsrTransport\SsrTransportPluginManager: '@plugin.manager.sdc_islands.ssr_transport'
+
+  plugin.manager.sdc_islands.ssr_runtime:
+    class: Drupal\sdc_islands\SsrRuntime\SsrRuntimePluginManager
+    parent: default_plugin_manager
+    arguments: ['@config.factory', '@logger.channel.sdc_islands']
+  Drupal\sdc_islands\SsrRuntime\SsrRuntimePluginManager: '@plugin.manager.sdc_islands.ssr_runtime'
+
+  plugin.manager.sdc_islands.island_renderer:
+    class: Drupal\sdc_islands\IslandRenderer\IslandRendererPluginManager
+    parent: default_plugin_manager
+    arguments: ['@extension.path.resolver']
+  Drupal\sdc_islands\IslandRenderer\IslandRendererPluginManager: '@plugin.manager.sdc_islands.island_renderer'
+
+  # Data-only plugins from MODULE.client_directives.yml.
+  plugin.manager.sdc_islands.client_directive:
+    class: Drupal\sdc_islands\ClientDirective\ClientDirectivePluginManager
+    arguments: ['@module_handler', '@cache.discovery']
+  Drupal\sdc_islands\ClientDirective\ClientDirectivePluginManager: '@plugin.manager.sdc_islands.client_directive'
+
+  # Renders through the active SsrTransport and SsrRuntime plugins; the payload
+  # cache decorates it. Depend on SsrClientInterface, not on the class.
+  sdc_islands.ssr_client:
+    class: Drupal\sdc_islands\Ssr\SsrClient
+    arguments:
+      [
+        '@plugin.manager.sdc_islands.ssr_transport',
+        '@plugin.manager.sdc_islands.ssr_runtime',
+        '@sdc_islands.ssr_budget',
+      ]
+  Drupal\sdc_islands\Ssr\SsrClientInterface: '@sdc_islands.ssr_client'
+
+  # SSR results of the first render round, expiring (see PayloadCache).
+  cache.sdc_islands_ssr:
+    class: Drupal\Core\Cache\CacheBackendInterface
+    tags:
+      - { name: cache.bin }
+    factory: ['@cache_factory', 'get']
+    arguments: [sdc_islands_ssr]
+
+  sdc_islands.ssr_client.payload_cache:
+    class: Drupal\sdc_islands\Ssr\PayloadCache
+    decorates: sdc_islands.ssr_client
+    arguments: ['@.inner', '@cache.sdc_islands_ssr', '@settings', '@datetime.time']
+
+  # Skips an SSR target that keeps failing, shared by all requests; its
+  # per-request memory is reset at the start of every main request
+  # (FrankenPHP worker mode).
+  sdc_islands.ssr_circuit_breaker:
+    class: Drupal\sdc_islands\Ssr\CircuitBreaker
+    arguments:
+      [
+        '@keyvalue',
+        '@cache_tags.invalidator',
+        '@config.factory',
+        '@datetime.time',
+        '@logger.channel.sdc_islands',
+      ]
+    tags:
+      - { name: event_subscriber }
+
+  # The wall time one page may spend in SSR; reset per main request.
+  sdc_islands.ssr_budget:
+    class: Drupal\sdc_islands\Ssr\SsrBudget
+    arguments: ['@config.factory', '@settings', '@logger.channel.sdc_islands']
+    tags:
+      - { name: event_subscriber }
+
+  # The cacheability of an island whose server render failed.
+  sdc_islands.ssr_fallback:
+    class: Drupal\sdc_islands\Ssr\SsrFallback
+    arguments: ['@sdc_islands.ssr_client']
+  Drupal\sdc_islands\Ssr\SsrFallback: '@sdc_islands.ssr_fallback'
+
+  # Pre-render callbacks of #type astro_island, referenced as "service:method"
+  # (TrustedCallbackInterface).
+  sdc_islands.island_ssr:
+    class: Drupal\sdc_islands\Ssr\IslandSsr
+    arguments:
+      [
+        '@config.factory',
+        '@renderer',
+        '@sdc_islands.import_map',
+        '@sdc_islands.ssr_client',
+        '@sdc_islands.ssr_data_fetcher',
+        '@sdc_islands.client_directive',
+        '@plugin.manager.sdc_islands.client_directive',
+        '@plugin.manager.sdc_islands.island_renderer',
+        '@sdc_islands.ssr_fallback',
+        '@sdc_islands.island_translations',
+      ]
+
+  # The Drupal.t() translations of an island for its SSR payload. locale is
+  # optional: without it there are none.
+  sdc_islands.island_translations:
+    class: Drupal\sdc_islands\Ssr\IslandTranslations
+    arguments:
+      [
+        '@language_manager',
+        '@asset_pipeline.asset_url_resolver',
+        '@?locale.storage',
+        '@?locale.plural.formula',
+      ]
+
+  # Keeps pages with a render-cached SSR fallback out of the page cache.
+  sdc_islands.page_cache_deny_ssr_fallback:
+    class: Drupal\sdc_islands\PageCache\DenySsrFallback
+    public: false
+    tags:
+      - { name: page_cache_response_policy }
+
+  sdc_islands.ssr_data_fetcher:
+    class: Drupal\sdc_islands\Ssr\DataFetcher
+    arguments:
+      [
+        '@http_kernel',
+        '@request_stack',
+        '@logger.channel.sdc_islands',
+        '@config.factory',
+        '%sdc_islands.jsonapi_base_path%',
+        '@router.no_access_checks',
+      ]
+  Drupal\sdc_islands\Ssr\DataFetcher: '@sdc_islands.ssr_data_fetcher'
+
+  # Merges #attached['import_maps'] into importmap_polyfill's one
+  # <script type="importmap">. Inside the polyfill's processor (-300), which
+  # adds the page map, and outside a processor of the same attachment that
+  # another module may add (Canvas': -100), which then finds no
+  # 'import_maps' and emits no second map. Preloads the static imports of the
+  # modules islands start (#attached['sdc_islands_modules']). Every full page
+  # gets the entries of all renderers, so swapped-in islands need no new map.
+  sdc_islands.attached_import_map_processor:
+    class: Drupal\sdc_islands\ImportMap\AttachedImportMapProcessor
+    decorates: html_response.attachments_processor
+    decoration_priority: -200
+    arguments: ['@.inner', '@sdc_islands.import_map', '@sdc_islands.module_graph', '@renderer']
+
+  # The static module graph of the modules a page starts, cached per entries
+  # and import map; for AttachedImportMapProcessor's modulepreloads.
+  sdc_islands.module_graph:
+    class: Drupal\sdc_islands\ImportMap\ModuleGraph
+    arguments: ['@cache.data', '%app.root%']
+  Drupal\sdc_islands\ImportMap\ModuleGraph: '@sdc_islands.module_graph'
+
+  # Sets the page <title> from an opted-in island's html_head item. Acts after
+  # the inner processors returned, so it sits outside core's and BigPipe's
+  # (0), which render placeholders; independent of the import map decorators
+  # (-300, -200).
+  sdc_islands.title_attachments_processor:
+    class: Drupal\sdc_islands\Render\TitleAttachmentsProcessor
+    decorates: html_response.attachments_processor
+    decoration_priority: -250
+    arguments: ['@.inner']
+
+  sdc_islands.twig_extension:
+    class: Drupal\sdc_islands\Twig\FrontendTwigExtension
+    arguments:
+      [
+        '@plugin.manager.sdc',
+        '@sdc_islands.component_source',
+        '@plugin.manager.sdc_islands.island_renderer',
+        '@sdc_islands.client_directive',
+        '@module_handler',
+        '@theme.manager',
+        '@logger.channel.sdc_islands',
+      ]
+    tags:
+      - { name: twig.extension }
+
+  # Finds a component's JS source and renderer (NAME.<extension of an
+  # IslandRenderer> next to component.yml), for rendering and as build entries
+  # of the asset pipeline (and for sdc_islands_virtual_template).
+  sdc_islands.component_source:
+    class: Drupal\sdc_islands\Component\ComponentSource
+    arguments:
+      [
+        '@plugin.manager.sdc_islands.island_renderer',
+        '@plugin.manager.asset_pipeline.source_compiler',
+      ]
+  Drupal\sdc_islands\Component\ComponentSource: '@sdc_islands.component_source'
+
+  # Decides a component's client directive: placement attribute, then the
+  # component's default in component.yml. See ClientDirective.
+  sdc_islands.client_directive:
+    class: Drupal\sdc_islands\Component\ClientDirective
+    arguments: ['@logger.channel.sdc_islands', '@plugin.manager.sdc_islands.client_directive']
+  Drupal\sdc_islands\Component\ClientDirective: '@sdc_islands.client_directive'

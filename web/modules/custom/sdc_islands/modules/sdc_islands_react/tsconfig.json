@@ -1,0 +1,14 @@
+{
+  // Editor/LSP view of this module's sources. The compiler reads this file
+  // too (src/TypeScript/TsconfigReader.php of asset_pipeline): React islands
+  // and js/client.react.tsx must end up with the same compiler options, so
+  // they are built in one run and share one React. The demo extends this
+  // file and adds no compiler options of its own.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
+  "include": ["../../../../../../globals.d.ts", "js/**/*.tsx"],
+  "exclude": ["node_modules", "ssr", "build"]
+}

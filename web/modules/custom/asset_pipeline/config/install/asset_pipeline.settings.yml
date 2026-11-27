@@ -1,0 +1,4 @@
+transpiler: esbuild
+minifier:
+  css: core
+  js: core

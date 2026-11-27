@@ -1,0 +1,8 @@
+services:
+  # Transforms inside FrankenPHP when the extension is loaded (checked per
+  # call), otherwise and for bundling hands over to the binary.
+  asset_pipeline_frankenphp.esbuild:
+    class: Drupal\asset_pipeline_frankenphp\Esbuild\InProcessEsbuild
+    decorates: asset_pipeline.esbuild
+    arguments: ['@.inner', '@settings']
+  Drupal\asset_pipeline_frankenphp\Esbuild\InProcessEsbuild: '@asset_pipeline_frankenphp.esbuild'

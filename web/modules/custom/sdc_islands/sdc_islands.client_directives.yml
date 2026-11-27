@@ -1,0 +1,23 @@
+# Astro's client directives: when a server-rendered island becomes interactive.
+# A placement requests one as client:<id> (e.g. client:visible), a component
+# sets its default in thirdPartySettings.sdc_islands.client. Placements are
+# checked in the order listed here. What a directive needs in the browser is
+# the island renderer's business (IslandRendererInterface::libraries()). Keys:
+# - defers_hydration: hydration waits for a later moment, so the island keeps
+#   this value instead of being switched to "load" when it has server markup.
+# - server_render: FALSE renders the component in the browser only.
+load:
+  label: 'Load'
+  description: 'Hydrate as soon as the module is loaded.'
+idle:
+  label: 'Idle'
+  description: 'Hydrate when the browser is idle.'
+  defers_hydration: true
+visible:
+  label: 'Visible'
+  description: 'Hydrate when the component scrolls into view.'
+  defers_hydration: true
+only:
+  label: 'Only'
+  description: 'No server rendering; render in the browser.'
+  server_render: false

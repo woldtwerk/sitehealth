@@ -1,0 +1,55 @@
+# Mirrors the services of core MR !16912 under this module's namespace. The IDs
+# differ from core's (asset.import_map_builder, asset.importmap.renderer) on
+# purpose: a module service with a core ID would silently replace core's once
+# core ships the API. ImportmapPolyfillServiceProvider removes the attachments
+# decorator when core already provides the API.
+services:
+  logger.channel.importmap_polyfill:
+    parent: logger.channel_base
+    arguments: ['importmap_polyfill']
+
+  importmap_polyfill.library_import_map_processor:
+    class: Drupal\importmap_polyfill\LibraryImportMapProcessor
+    arguments: ['@library.libraries_directory_file_finder', '@stream_wrapper_manager']
+
+  importmap_polyfill.import_map_builder:
+    class: Drupal\importmap_polyfill\ImportMapBuilder
+    arguments:
+      [
+        '@library.discovery',
+        '@module_handler',
+        '@theme.manager',
+        '@state',
+        '@cache.asset_chain',
+        '@logger.channel.importmap_polyfill',
+        '@importmap_polyfill.library_import_map_processor',
+        '@extension.path.resolver',
+      ]
+
+  importmap_polyfill.renderer:
+    class: Drupal\importmap_polyfill\ImportMapRenderer
+    arguments: ['@file_url_generator', '@asset.query_string', '@datetime.time']
+  Drupal\importmap_polyfill\ImportMapRenderer: '@importmap_polyfill.renderer'
+
+  # The import map methods of core's AssetResolver in the MR.
+  importmap_polyfill.resolver:
+    class: Drupal\importmap_polyfill\ImportMapResolver
+    arguments:
+      [
+        '@importmap_polyfill.import_map_builder',
+        '@library.dependency_resolver',
+        '@importmap_polyfill.renderer',
+        '@asset.resolver',
+      ]
+  Drupal\importmap_polyfill\ImportMapResolver: '@importmap_polyfill.resolver'
+
+  # Emits the one <script type="importmap"> and the module preloads at the
+  # start of the head, like core's HtmlResponseAttachmentsProcessor does in
+  # the MR. Outermost of the known decorators (Canvas -100), so later
+  # decorators see the map in #attached['html_head'] under the key 'importmap'.
+  importmap_polyfill.html_response.attachments_processor:
+    class: Drupal\importmap_polyfill\Render\ImportMapAttachmentsProcessor
+    decorates: html_response.attachments_processor
+    decoration_priority: -300
+    arguments:
+      ['@.inner', '@importmap_polyfill.resolver', '@importmap_polyfill.renderer', '@request_stack']

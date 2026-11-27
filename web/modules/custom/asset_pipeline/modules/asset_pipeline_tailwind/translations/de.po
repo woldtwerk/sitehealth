@@ -1,0 +1,32 @@
+# German translation of asset_pipeline_tailwind.
+#
+# Product names (Tailwind CSS) and strings Drupal core already translates
+# are left out.
+msgid ""
+msgstr ""
+"Project-Id-Version: asset_pipeline_tailwind\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# asset_pipeline_tailwind.info.yml
+msgid "Asset pipeline: Tailwind CSS"
+msgstr "Asset-Pipeline: Tailwind CSS"
+
+msgid "Compiles Tailwind CSS sources of libraries with the Tailwind CLI in the asset build."
+msgstr "Kompiliert Tailwind-CSS-Quellen von Libraries im Asset-Build mit der Tailwind-CLI."
+
+# src/Plugin/CssPreprocessor/TailwindPreprocessor.php
+msgid "Tailwind CLI found"
+msgstr "Tailwind-CLI gefunden"
+
+msgid "Not found"
+msgstr "Nicht gefunden"
+
+msgid "Tailwind sources are compiled by \"drush asset-pipeline:build\" with @binary."
+msgstr "Tailwind-Quellen werden von „drush asset-pipeline:build“ mit @binary kompiliert."
+
+msgid "The Tailwind CLI is missing, so Tailwind sources are left out of pages. Run pnpm install, or set $settings['@setting']."
+msgstr "Die Tailwind-CLI fehlt, daher werden Tailwind-Quellen auf Seiten weggelassen. Führen Sie pnpm install aus oder setzen Sie $settings['@setting']."

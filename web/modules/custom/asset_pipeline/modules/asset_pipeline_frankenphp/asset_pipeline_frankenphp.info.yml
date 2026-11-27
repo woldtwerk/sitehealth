@@ -1,0 +1,9 @@
+name: 'Asset pipeline: FrankenPHP'
+type: module
+description: 'Runs single-file esbuild transforms in-process through a FrankenPHP Go extension when the web server has it, otherwise the esbuild binary.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': asset_pipeline_frankenphp
+'interface translation server pattern': modules/custom/asset_pipeline/modules/asset_pipeline_frankenphp/translations/%language.po
+dependencies:
+  - asset_pipeline:asset_pipeline

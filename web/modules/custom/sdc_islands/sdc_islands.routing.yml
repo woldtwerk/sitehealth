@@ -1,0 +1,7 @@
+sdc_islands.ssr_settings:
+  path: '/admin/config/development/sdc-islands'
+  defaults:
+    _form: '\Drupal\sdc_islands\Form\SettingsForm'
+    _title: 'SDC islands'
+  requirements:
+    _permission: 'administer site configuration'

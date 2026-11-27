@@ -1,0 +1,9 @@
+name: 'Asset pipeline: Tailwind CSS'
+type: module
+description: 'Compiles Tailwind CSS sources of libraries with the Tailwind CLI in the asset build.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': asset_pipeline_tailwind
+'interface translation server pattern': modules/custom/asset_pipeline/modules/asset_pipeline_tailwind/translations/%language.po
+dependencies:
+  - asset_pipeline:asset_pipeline

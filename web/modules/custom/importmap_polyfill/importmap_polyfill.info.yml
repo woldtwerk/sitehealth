@@ -1,0 +1,7 @@
+name: 'Import map polyfill'
+type: module
+description: 'Polyfills the import map API of Drupal core issue #3398525 (MR !16912): importmap entries in *.libraries.yml, one import map script per page, hook_importmap_alter(). Remove it once core ships the API.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': importmap_polyfill
+'interface translation server pattern': modules/custom/importmap_polyfill/translations/%language.po

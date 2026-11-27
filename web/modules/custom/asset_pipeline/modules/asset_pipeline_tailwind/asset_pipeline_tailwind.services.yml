@@ -1,0 +1,5 @@
+services:
+  asset_pipeline_tailwind.sources:
+    class: Drupal\asset_pipeline_tailwind\TailwindSources
+    arguments: ['%app.root%']
+  Drupal\asset_pipeline_tailwind\TailwindSources: '@asset_pipeline_tailwind.sources'

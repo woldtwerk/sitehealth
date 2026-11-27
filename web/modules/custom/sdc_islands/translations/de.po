@@ -1,0 +1,214 @@
+# German translation of sdc_islands.
+#
+# Strings that Drupal core already translates ("On", "Off", "Drupal core")
+# are left out, so importing this file does not override core's translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: sdc_islands\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# sdc_islands.info.yml
+msgid "SDC islands"
+msgstr "SDC-Islands"
+
+msgid "Renders SDCs as server-rendered islands through pluggable SSR transports, runtimes and island renderers (renderer modules: sdc_islands_preact, sdc_islands_lit), and hydrates them with client directives."
+msgstr "Rendert SDCs als serverseitig gerenderte Islands über austauschbare SSR-Transporte, Laufzeitumgebungen und Island-Renderer (Renderer-Module: sdc_islands_preact, sdc_islands_lit) und hydriert sie mit Client-Direktiven."
+
+# sdc_islands.links.menu.yml
+msgid "Server rendering of SDC islands."
+msgstr "Serverseitiges Rendern von SDC-Islands."
+
+# config/schema/sdc_islands.schema.yml
+msgid "Server rendering settings"
+msgstr "Einstellungen für Server-Rendering"
+
+msgid "Server rendering transport"
+msgstr "Transport für Server-Rendering"
+
+msgid "Server rendering runtime"
+msgstr "Laufzeitumgebung für Server-Rendering"
+
+msgid "Server rendering timeout in seconds"
+msgstr "Zeitlimit für Server-Rendering in Sekunden"
+
+msgid "Server rendering runtime settings"
+msgstr "Einstellungen der Laufzeitumgebung für Server-Rendering"
+
+msgid "Server rendering time budget per page in seconds"
+msgstr "Zeitbudget für Server-Rendering pro Seite in Sekunden"
+
+msgid "Seconds a failing server rendering target is skipped before it is tried again"
+msgstr "Sekunden, die ein ausfallendes Ziel des Server-Renderings übersprungen wird, bevor es erneut versucht wird"
+
+msgid "Path prefixes whose same-origin requests may be prefetched"
+msgstr "Pfadpräfixe, deren Same-Origin-Anfragen vorab abgerufen werden dürfen"
+
+msgid "Path prefix"
+msgstr "Pfadpräfix"
+
+msgid "Executable, started by the CLI transport"
+msgstr "Programm, das der CLI-Transport startet"
+
+msgid "Sidecar endpoint; empty switches server rendering off"
+msgstr "Sidecar-Adresse; leer schaltet das Server-Rendering ab"
+
+# src/Form/SettingsForm.php
+msgid "Transport"
+msgstr "Transport"
+
+msgid "How Drupal reaches the runtime. The sidecar is the production transport; the others exist for measurement and one-off work."
+msgstr "Wie Drupal die Laufzeitumgebung erreicht. Der Sidecar ist der Transport für den Produktivbetrieb; die anderen dienen Messungen und Einzelaufrufen."
+
+msgid "Runtime"
+msgstr "Laufzeitumgebung"
+
+msgid "The JavaScript runtime that executes the server renderers."
+msgstr "Die JavaScript-Laufzeitumgebung, die die Server-Renderer ausführt."
+
+msgid "Not available here; the default is used instead while it is selected."
+msgstr "Hier nicht verfügbar; solange ausgewählt, wird stattdessen der Standard verwendet."
+
+msgid "@plugin settings"
+msgstr "Einstellungen: @plugin"
+
+msgid "Timeout in seconds"
+msgstr "Zeitlimit in Sekunden"
+
+msgid "Per island. When the runtime takes longer, the island renders in the browser instead. Override with <code>$settings['sdc_islands_ssr_timeout']</code>."
+msgstr "Pro Island. Dauert die Laufzeitumgebung länger, wird das Island im Browser gerendert. Überschreiben mit <code>$settings['sdc_islands_ssr_timeout']</code>."
+
+msgid "Time budget per page in seconds"
+msgstr "Zeitbudget pro Seite in Sekunden"
+
+msgid "The total time one page may spend in server rendering. When it is used up, the remaining islands of the page render in the browser."
+msgstr "Die Gesamtzeit, die eine Seite für serverseitiges Rendern aufwenden darf. Ist sie verbraucht, werden die übrigen Islands der Seite im Browser gerendert."
+
+msgid "Retry a failing runtime after (seconds)"
+msgstr "Ausfallende Laufzeitumgebung erneut versuchen nach (Sekunden)"
+
+msgid "When the runtime could not be reached in several requests in a row, islands render in the browser without trying, until this time has passed. Pages rendered in the meantime are cached briefly and render on the server again once the runtime answers."
+msgstr "War die Laufzeitumgebung in mehreren Anfragen hintereinander nicht erreichbar, werden Islands bis zum Ablauf dieser Zeit ohne Versuch im Browser gerendert. In der Zwischenzeit gerenderte Seiten werden nur kurz gecacht und wieder auf dem Server gerendert, sobald die Laufzeitumgebung antwortet."
+
+# config/schema/sdc_islands.schema.yml, src/Form/SettingsForm.php
+msgid "Prefetch plain fetch() requests during server rendering"
+msgstr "Einfache fetch()-Anfragen beim Server-Rendering vorab abrufen"
+
+# src/Form/SettingsForm.php
+msgid "Components that fetch a same-origin URL with <code>useFetch()</code> (or a plain <code>fetch()</code> behind <code>useSWR</code>) get the data in their server HTML: the SSR runtime reports the URL, Drupal answers it as an internal sub-request in the visitor’s session, and the component renders again with the response. Only <code>GET</code>/<code>HEAD</code> below the allowed prefixes, never the island, administrative, core, reserved or session routes, and never the current page. Prefetched bodies are capped at 512&nbsp;KB and a render asks for at most 20 URLs. Requests below a prefix add the <code>user</code> cache context, because menus and other listings depend on the visitor’s roles; anonymous visitors all share uid 0, so the anonymous page cache still serves one entry. When off, only JSON:API requests are prefetched and everything else loads in the browser."
+msgstr "Komponenten, die eine Same-Origin-URL mit <code>useFetch()</code> (oder einem einfachen <code>fetch()</code> hinter <code>useSWR</code>) abrufen, erhalten die Daten bereits in ihrem Server-HTML: Die SSR-Laufzeitumgebung meldet die URL, Drupal beantwortet sie als interne Unteranfrage in der Sitzung des Besuchers, und die Komponente wird mit der Antwort erneut gerendert. Nur <code>GET</code>/<code>HEAD</code> unterhalb der erlaubten Präfixe, nie die Island-, Verwaltungs-, Kern-, reservierten oder Sitzungsrouten und nie die aktuelle Seite. Vorab abgerufene Antworten sind auf 512&nbsp;KB begrenzt, und ein Rendervorgang fragt höchstens 20 URLs an. Anfragen unterhalb eines Präfixes fügen den Cache-Kontext <code>user</code> hinzu, weil Menüs und andere Listen von den Rollen des Besuchers abhängen; alle anonymen Besucher teilen sich uid 0, daher liefert der Seitencache für anonyme Besucher weiterhin einen Eintrag. Wenn deaktiviert, werden nur JSON:API-Anfragen vorab abgerufen und alles andere lädt im Browser."
+
+msgid "Prefetch path prefixes"
+msgstr "Pfadpräfixe für den Vorababruf"
+
+msgid "One prefix per line; a request path must start with one of them. Keep this list small: a prefix lets component code make Drupal fetch any same-origin GET below it as the current user, including sub-resources a component did not intend. The JSON:API base path and core menu linkset endpoints are the defaults."
+msgstr "Ein Präfix pro Zeile; ein Anfragepfad muss mit einem davon beginnen. Halten Sie diese Liste klein: Ein Präfix erlaubt Komponentencode, Drupal jede Same-Origin-GET-Anfrage darunter als aktueller Benutzer abrufen zu lassen, auch Unterressourcen, die eine Komponente nicht beabsichtigt hat. Standard sind der JSON:API-Basispfad und die Menü-Linkset-Endpunkte des Kernsystems."
+
+msgid "Minifiers"
+msgstr "Minifizierung"
+
+msgid "The CSS and JavaScript minifiers are configured on the <a href=\":url\">performance page</a>, the transpiler on the <a href=\":pipeline\">asset pipeline page</a>."
+msgstr "Die CSS- und JavaScript-Minifizierung wird auf der <a href=\":url\">Performance-Seite</a> eingestellt, der Transpiler auf der <a href=\":pipeline\">Seite der Asset-Pipeline</a>."
+
+# src/Plugin/SsrTransport/*.php
+msgid "Sidecar"
+msgstr "Sidecar"
+
+msgid "One long-running process per runtime answers over HTTP. It pays process start-up and module loading once; each island then costs a local HTTP request."
+msgstr "Ein dauerhaft laufender Prozess pro Laufzeitumgebung antwortet über HTTP. Prozessstart und Modulladen fallen einmal an; jedes Island kostet danach eine lokale HTTP-Anfrage."
+
+msgid "SSR sidecar: @runtime"
+msgstr "SSR-Sidecar: @runtime"
+
+msgid "Switched off"
+msgstr "Abgeschaltet"
+
+msgid "No sidecar endpoint is configured, so components render in the browser only."
+msgstr "Es ist keine Sidecar-Adresse konfiguriert, Komponenten werden daher nur im Browser gerendert."
+
+msgid "No sidecar answers /health on @endpoint (is the daemon running?). Components render in the browser only until it does."
+msgstr "Unter @endpoint antwortet kein Sidecar auf /health (läuft der Daemon?). Bis dahin werden Komponenten nur im Browser gerendert."
+
+msgid "The sidecar rejects Drupal's shared secret, so components render in the browser only. Set the same value in <code>$settings['sdc_islands_ssr_secret']</code> and in the sidecar's SDC_ISLANDS_SSR_SECRET environment variable."
+msgstr "Der Sidecar lehnt das gemeinsame Geheimnis von Drupal ab, daher werden Komponenten nur im Browser gerendert. Denselben Wert in <code>$settings['sdc_islands_ssr_secret']</code> und in der Umgebungsvariable SDC_ISLANDS_SSR_SECRET des Sidecars setzen."
+
+msgid "The sidecar accepts renders without a shared secret, so any local process can make it run modules. Set the same value in <code>$settings['sdc_islands_ssr_secret']</code> and in the sidecar's SDC_ISLANDS_SSR_SECRET environment variable."
+msgstr "Der Sidecar rendert ohne gemeinsames Geheimnis, daher kann jeder lokale Prozess ihn Module ausführen lassen. Denselben Wert in <code>$settings['sdc_islands_ssr_secret']</code> und in der Umgebungsvariable SDC_ISLANDS_SSR_SECRET des Sidecars setzen."
+
+msgid "Executable not found"
+msgstr "Programm nicht gefunden"
+
+# src/Plugin/SsrRuntime/*.php, src/SsrRuntime/SsrRuntimeBase.php
+msgid "Sandboxed by its permission model: read-only file access, no child processes, an empty environment; component code cannot use fetch() or node: built-ins."
+msgstr "Durch das Berechtigungsmodell abgeschottet: nur Lesezugriff auf Dateien, keine Kindprozesse, leere Umgebung; Komponentencode kann fetch() und node:-Built-ins nicht nutzen."
+
+msgid "SSR runtime: @runtime"
+msgstr "SSR-Laufzeitumgebung: @runtime"
+
+msgid "The executable \"@executable\" is not in the PATH of the PHP process. Transports that start the runtime themselves (CLI) cannot render; a sidecar is not affected."
+msgstr "Das Programm „@executable“ ist nicht im PATH des PHP-Prozesses. Transporte, die die Laufzeitumgebung selbst starten (CLI), können nicht rendern; ein Sidecar ist nicht betroffen."
+
+msgid "Executable"
+msgstr "Programm"
+
+msgid "Started by transports that run one process per render (CLI). A bare name is looked up in the PATH of the PHP process; an absolute path is used as is."
+msgstr "Wird von Transporten gestartet, die pro Render einen Prozess ausführen (CLI). Ein reiner Name wird im PATH des PHP-Prozesses gesucht; ein absoluter Pfad wird unverändert verwendet."
+
+msgid "Sidecar endpoint"
+msgstr "Sidecar-Adresse"
+
+msgid "Base URL of this runtime's long-running SSR daemon: an http:// or https:// URL, or <code>unix:///absolute/path/to.sock</code> for HTTP over a Unix socket (requires PHP cURL with Unix-socket support). Start the daemon with <code>SDC_SSR_SOCKET</code> set to the same path. settings.php overrides it with <code>$settings['sdc_islands_ssr_endpoint_@id']</code>, or for all runtimes with <code>$settings['sdc_islands_ssr_endpoint']</code>; <code>FALSE</code> switches server rendering off."
+msgstr "Basis-URL des dauerhaft laufenden SSR-Daemons dieser Laufzeitumgebung: eine http://- oder https://-URL oder <code>unix:///absoluter/pfad/zu.sock</code> für HTTP über einen Unix-Socket (erfordert PHP-cURL mit Unix-Socket-Unterstützung). Den Daemon mit <code>SDC_SSR_SOCKET</code> auf denselben Pfad gesetzt starten. settings.php überschreibt sie mit <code>$settings['sdc_islands_ssr_endpoint_@id']</code> oder für alle Laufzeitumgebungen mit <code>$settings['sdc_islands_ssr_endpoint']</code>; <code>FALSE</code> schaltet das Server-Rendering ab."
+
+msgid "The sidecar endpoint must be an http:// or https:// URL, or a unix:// URL with an absolute socket path (for example unix:///run/sdc-islands/node.sock)."
+msgstr "Die Sidecar-Adresse muss eine http://- oder https://-URL oder eine unix://-URL mit einem absoluten Socket-Pfad sein (zum Beispiel unix:///run/sdc-islands/node.sock)."
+
+msgid "This sidecar endpoint uses a Unix socket, but PHP cURL with Unix-socket support is not available, so components render in the browser only."
+msgstr "Diese Sidecar-Adresse verwendet einen Unix-Socket, aber PHP-cURL mit Unix-Socket-Unterstützung ist nicht verfügbar; Komponenten werden daher nur im Browser gerendert."
+
+# sdc_islands.client_directives.yml
+msgid "Load"
+msgstr "Sofort"
+
+msgid "Hydrate as soon as the module is loaded."
+msgstr "Hydrieren, sobald das Modul geladen ist."
+
+msgid "Idle"
+msgstr "Leerlauf"
+
+msgid "Hydrate when the browser is idle."
+msgstr "Hydrieren, wenn der Browser im Leerlauf ist."
+
+msgid "Visible"
+msgstr "Sichtbar"
+
+msgid "Hydrate when the component scrolls into view."
+msgstr "Hydrieren, wenn die Komponente in den sichtbaren Bereich scrollt."
+
+msgid "Only"
+msgstr "Nur Browser"
+
+msgid "No server rendering; render in the browser."
+msgstr "Kein Server-Rendering; im Browser rendern."
+
+# src/Hook/RequirementsHooks.php: status report
+msgid "Island renderers"
+msgstr "Island-Renderer"
+
+msgid "No island renderer installed: enable sdc_islands_preact or sdc_islands_lit. Components that call island() render only their fallback slot."
+msgstr "Kein Island-Renderer installiert: sdc_islands_preact oder sdc_islands_lit aktivieren. Komponenten, die island() aufrufen, rendern nur ihren Fallback-Slot."
+
+msgid "SSR transport"
+msgstr "SSR-Transport"
+
+msgid "SSR runtime"
+msgstr "SSR-Laufzeitumgebung"
+
+msgid "The configured plugin \"@configured\" is missing or not available, so @used is used instead."
+msgstr "Das konfigurierte Plugin „@configured“ fehlt oder ist nicht verfügbar, daher wird @used verwendet."
+
+msgid "Configured on <a href=\":url\">the server rendering settings page</a>."
+msgstr "Eingestellt auf der <a href=\":url\">Seite für Server-Rendering</a>."

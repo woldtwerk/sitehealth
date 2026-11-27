@@ -1,0 +1,35 @@
+asset_pipeline.settings:
+  type: config_object
+  label: 'Asset pipeline settings'
+  constraints:
+    FullyValidatable: ~
+  mapping:
+    transpiler:
+      type: string
+      label: 'Transpiler'
+      constraints:
+        PluginExists:
+          manager: plugin.manager.asset_pipeline.transpiler
+          interface: 'Drupal\asset_pipeline\Transpiler\TranspilerInterface'
+    minifier:
+      type: mapping
+      label: 'Minifiers of aggregated files'
+      mapping:
+        css:
+          type: string
+          label: 'CSS minifier'
+          constraints:
+            PluginExists:
+              manager: plugin.manager.asset_pipeline.minifier
+              interface: 'Drupal\asset_pipeline\Minifier\MinifierInterface'
+            AssetPipelineMinifierAssetType:
+              assetType: css
+        js:
+          type: string
+          label: 'JavaScript minifier'
+          constraints:
+            PluginExists:
+              manager: plugin.manager.asset_pipeline.minifier
+              interface: 'Drupal\asset_pipeline\Minifier\MinifierInterface'
+            AssetPipelineMinifierAssetType:
+              assetType: js

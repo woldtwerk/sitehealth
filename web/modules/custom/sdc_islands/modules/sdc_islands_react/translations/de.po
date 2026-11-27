@@ -1,0 +1,19 @@
+# German translation of sdc_islands_react.
+#
+# Product names (React) and strings Drupal core already translates are left
+# out.
+msgid ""
+msgstr ""
+"Project-Id-Version: sdc_islands_react\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# sdc_islands_react.info.yml
+msgid "SDC islands: React"
+msgstr "SDC-Islands: React"
+
+msgid "React 19 islands as SDC islands: NAME.react.tsx is compiled with React bundled in, server-rendered with react-dom and hydrated in the browser at the moment the client directive names."
+msgstr "React-19-Islands als SDC-Islands: NAME.react.tsx wird mit eingebundenem React kompiliert, serverseitig mit react-dom gerendert und im Browser zu dem Zeitpunkt hydriert, den die Client-Direktive nennt."

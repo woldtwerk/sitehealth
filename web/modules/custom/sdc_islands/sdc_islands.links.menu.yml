@@ -1,0 +1,5 @@
+sdc_islands.ssr_settings:
+  title: 'SDC islands'
+  description: 'Server rendering of SDC islands.'
+  parent: system.admin_config_development
+  route_name: sdc_islands.ssr_settings

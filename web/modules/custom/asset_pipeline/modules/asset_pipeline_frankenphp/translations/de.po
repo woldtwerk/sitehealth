@@ -1,0 +1,35 @@
+# German translation of asset_pipeline_frankenphp.
+#
+# Product names (esbuild, FrankenPHP) and strings Drupal core already
+# translates are left out.
+msgid ""
+msgstr ""
+"Project-Id-Version: asset_pipeline_frankenphp\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# asset_pipeline_frankenphp.info.yml
+msgid "Asset pipeline: FrankenPHP"
+msgstr "Asset-Pipeline: FrankenPHP"
+
+msgid "Runs single-file esbuild transforms in-process through a FrankenPHP Go extension when the web server has it, otherwise the esbuild binary."
+msgstr "Führt esbuild-Transformationen einzelner Dateien über eine Go-Erweiterung von FrankenPHP im Prozess aus, wenn der Webserver sie hat, sonst das esbuild-Binary."
+
+# src/Hook/RequirementsHooks.php
+msgid "Asset pipeline: esbuild transforms"
+msgstr "Asset-Pipeline: esbuild-Transformationen"
+
+msgid "In-process (FrankenPHP extension)"
+msgstr "Im Prozess (FrankenPHP-Erweiterung)"
+
+msgid "esbuild binary"
+msgstr "esbuild-Binary"
+
+msgid "Build FrankenPHP with the Go extension for in-process transforms: ddev frankenphp-build"
+msgstr "FrankenPHP mit der Go-Erweiterung bauen, um im Prozess zu transformieren: ddev frankenphp-build"
+
+msgid "The extension is loaded, but $settings['asset_pipeline_esbuild_extension'] turns it off."
+msgstr "Die Erweiterung ist geladen, aber $settings['asset_pipeline_esbuild_extension'] schaltet sie ab."

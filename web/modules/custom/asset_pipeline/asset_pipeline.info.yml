@@ -1,0 +1,8 @@
+name: 'Asset pipeline'
+type: module
+description: 'Builds TS/TSX/JSX sources of libraries and components into content-hashed ES modules and minifies aggregated CSS and JavaScript, with pluggable transpilers, minifiers and CSS preprocessors.'
+package: Custom
+core_version_requirement: ^11.3
+configure: asset_pipeline.settings
+'interface translation project': asset_pipeline
+'interface translation server pattern': modules/custom/asset_pipeline/translations/%language.po

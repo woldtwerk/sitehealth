@@ -1,0 +1,7 @@
+name: 'Asset pipeline test'
+type: module
+description: 'Provides Transpiler and Minifier plugins whose availability is switched through state.'
+package: Testing
+core_version_requirement: ^11.3
+dependencies:
+  - asset_pipeline:asset_pipeline

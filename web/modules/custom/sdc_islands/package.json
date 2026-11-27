@@ -1,0 +1,8 @@
+{
+  "name": "@workspace/sdc_islands",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "vite-plus": "1.7.0"
+  }
+}

@@ -1,0 +1,18 @@
+# German translation of sdc_islands_virtual_template.
+#
+# Strings that Drupal core already translates are left out.
+msgid ""
+msgstr ""
+"Project-Id-Version: sdc_islands_virtual_template\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# sdc_islands_virtual_template.info.yml
+msgid "SDC islands: virtual templates"
+msgstr "SDC-Islands: virtuelle Templates"
+
+msgid "Renders JS-backed components that ship no NAME.twig: their template is a synthesized {{ island() }}."
+msgstr "Rendert JS-basierte Komponenten ohne NAME.twig: Ihr Template ist ein erzeugtes {{ island() }}."

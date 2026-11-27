@@ -1,0 +1,5 @@
+asset_pipeline.settings:
+  title: 'Asset pipeline'
+  description: 'The transpiler that builds TS/TSX/JSX sources.'
+  parent: system.admin_config_development
+  route_name: asset_pipeline.settings

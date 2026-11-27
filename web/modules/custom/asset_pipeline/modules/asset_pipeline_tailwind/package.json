@@ -1,0 +1,8 @@
+{
+  "name": "@workspace/asset_pipeline_tailwind",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tailwindcss/cli": "^4.3.3"
+  }
+}
