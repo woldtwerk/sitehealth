@@ -1,0 +1,23 @@
+uuid: 7f793226-de40-4068-96f2-8536ca762d2a
+langcode: de
+status: true
+dependencies:
+  config:
+    - canvas.component.sdc.sitehealth.actions-menu
+    - canvas.component.sdc.sitehealth.color-mode-toggle
+    - canvas.component.sdc.sitehealth.content-tabs
+    - canvas.component.sdc.sitehealth.empty-state
+    - canvas.component.sdc.sitehealth.feature-card
+    - canvas.component.sdc.sitehealth.settings-form
+    - canvas.component.sdc.sitehealth.signup-dialog
+name: Weitere
+configEntityTypeId: component
+weight: 0
+items:
+  - sdc.sitehealth.actions-menu
+  - sdc.sitehealth.color-mode-toggle
+  - sdc.sitehealth.content-tabs
+  - sdc.sitehealth.empty-state
+  - sdc.sitehealth.feature-card
+  - sdc.sitehealth.settings-form
+  - sdc.sitehealth.signup-dialog

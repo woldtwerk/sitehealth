@@ -1,0 +1,28 @@
+uuid: e9efbdbd-47a3-4b9c-bcad-446d71cbdae7
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: 9e9b12e09f510266
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        heading:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Settings form (shadcn/ui)'
+id: sdc.sitehealth.settings-form
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:settings-form'

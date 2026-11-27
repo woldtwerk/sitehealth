@@ -1,0 +1,13 @@
+uuid: 5b67f6ab-62d4-4593-8526-29eec03fd15b
+langcode: de
+status: true
+dependencies:
+  module:
+    - user
+_core:
+  default_config_hash: nvrL9bFilzBvm2bjO9rQnFDpBA7dBBUjShSSt6NS-DU
+id: user_cancel_user_action
+label: 'Die ausgewählten Benutzerkonten löschen'
+type: user
+plugin: user_cancel_user_action
+configuration: {  }

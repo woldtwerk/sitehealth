@@ -1,0 +1,18 @@
+uuid: f44b17f0-c083-4baa-82ce-35681eb96792
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: 8fe3be948e0194e1
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Color mode toggle (shadcn/ui)'
+id: sdc.sitehealth.color-mode-toggle
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:color-mode-toggle'

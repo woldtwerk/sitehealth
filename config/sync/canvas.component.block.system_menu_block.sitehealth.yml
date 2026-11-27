@@ -1,0 +1,27 @@
+uuid: 5a0af180-f19c-4b0a-852b-0618dc3f4541
+langcode: de
+status: false
+dependencies:
+  config:
+    - system.menu.sitehealth
+  module:
+    - system
+active_version: f739be30e0cc4493
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: 'system_menu_block:sitehealth'
+        label: 'Sitehealth main navigation'
+        label_display: '0'
+        provider: system
+        level: 1
+        depth: null
+        expand_all_items: false
+    fallback_metadata:
+      slot_definitions: null
+label: 'Sitehealth main navigation'
+id: block.system_menu_block.sitehealth
+provider: system
+source: block
+source_local_id: 'system_menu_block:sitehealth'

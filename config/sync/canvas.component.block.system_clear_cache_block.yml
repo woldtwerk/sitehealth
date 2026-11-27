@@ -1,0 +1,22 @@
+uuid: 8ed35e8b-a41b-4aa9-bdf4-fa0beb168587
+langcode: de
+status: false
+dependencies:
+  module:
+    - system
+active_version: 7cfd6941a871b474
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: system_clear_cache_block
+        label: 'Cache leeren'
+        label_display: '0'
+        provider: system
+    fallback_metadata:
+      slot_definitions: null
+label: 'Cache leeren'
+id: block.system_clear_cache_block
+provider: system
+source: block
+source_local_id: system_clear_cache_block

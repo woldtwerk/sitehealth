@@ -1,0 +1,13 @@
+uuid: dfb85928-ace4-4798-b553-a2ab11c7a718
+langcode: de
+status: true
+dependencies:
+  module:
+    - media
+_core:
+  default_config_hash: FrZy1tmuXJcOxhXlBoI1Hsnen5TT-9OCC1iolWH84go
+id: media_delete_action
+label: 'Medien löschen'
+type: media
+plugin: 'entity:delete_action:media'
+configuration: {  }

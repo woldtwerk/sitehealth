@@ -1,0 +1,27 @@
+uuid: 2236ed29-c425-40ee-8b90-4ffeffc0e316
+langcode: de
+status: false
+dependencies:
+  config:
+    - system.menu.sitehealth-project
+  module:
+    - system
+active_version: da4b7de734950a05
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: 'system_menu_block:sitehealth-project'
+        label: 'Sitehealth project navigation'
+        label_display: '0'
+        provider: system
+        level: 1
+        depth: null
+        expand_all_items: false
+    fallback_metadata:
+      slot_definitions: null
+label: 'Sitehealth project navigation'
+id: block.system_menu_block.sitehealth-project
+provider: system
+source: block
+source_local_id: 'system_menu_block:sitehealth-project'

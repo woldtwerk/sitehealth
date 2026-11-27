@@ -1,0 +1,22 @@
+uuid: 07c2a6e8-9531-4b07-8fdf-65bc8fa6a544
+langcode: de
+status: true
+dependencies:
+  module:
+    - system
+active_version: 9494ccb7146b35f5
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: system_powered_by_block
+        label: 'Angetrieben durch Drupal'
+        label_display: '0'
+        provider: system
+    fallback_metadata:
+      slot_definitions: null
+label: 'Angetrieben durch Drupal'
+id: block.system_powered_by_block
+provider: system
+source: block
+source_local_id: system_powered_by_block

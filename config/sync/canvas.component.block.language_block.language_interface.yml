@@ -1,0 +1,22 @@
+uuid: 8fc5a278-ca7e-4639-8895-d447c9ec2cbc
+langcode: de
+status: true
+dependencies:
+  module:
+    - language
+active_version: 7a32d186dcb9acf1
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: 'language_block:language_interface'
+        label: Sprachumschalter
+        label_display: '0'
+        provider: language
+    fallback_metadata:
+      slot_definitions: null
+label: Sprachumschalter
+id: block.language_block.language_interface
+provider: language
+source: block
+source_local_id: 'language_block:language_interface'

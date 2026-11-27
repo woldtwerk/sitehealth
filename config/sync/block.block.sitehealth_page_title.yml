@@ -1,0 +1,20 @@
+uuid: ee6a7f9f-9abd-4471-a968-7752fac47825
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+_core:
+  default_config_hash: Oh72CHUkp6cj6dbrXMK2hzCsM05w9cHVoD22rMLQUfk
+id: sitehealth_page_title
+theme: sitehealth
+region: content
+weight: -30
+provider: null
+plugin: page_title_block
+settings:
+  id: page_title_block
+  label: Seitentitel
+  label_display: '0'
+  provider: core
+visibility: {  }

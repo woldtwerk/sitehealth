@@ -1,0 +1,8 @@
+uuid: c4667f74-119e-4e0c-b2a3-c602299cc69d
+langcode: en
+status: true
+dependencies: {  }
+id: sitehealth-project
+label: 'Sitehealth project navigation'
+description: 'Sections of the current project, shown in the sidebar of the app.'
+locked: false

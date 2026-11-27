@@ -1,0 +1,20 @@
+uuid: d0e521b8-e753-4e0f-9bd8-695f79945a88
+langcode: de
+status: false
+dependencies: {  }
+active_version: fa4b96d36345e17a
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: page_title_block
+        label: Seitentitel
+        label_display: '0'
+        provider: core
+    fallback_metadata:
+      slot_definitions: null
+label: Seitentitel
+id: block.page_title_block
+provider: core
+source: block
+source_local_id: page_title_block

@@ -1,0 +1,40 @@
+uuid: cb1a258a-13d0-48ab-a585-86009b38b31d
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: 7c2a772547c3567a
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        trigger_label:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        title:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions:
+        default:
+          title: Description
+label: 'Signup dialog (shadcn/ui)'
+id: sdc.sitehealth.signup-dialog
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:signup-dialog'

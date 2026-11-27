@@ -1,0 +1,11 @@
+uuid: 476aadef-00a8-4926-a4a9-e471678eb870
+langcode: de
+status: true
+dependencies:
+  config:
+    - canvas.component.block.user_login_block
+name: Formulare
+configEntityTypeId: component
+weight: 0
+items:
+  - block.user_login_block

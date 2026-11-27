@@ -1,0 +1,16 @@
+uuid: af74d2f4-8fdb-4995-ac46-26e52e48182a
+langcode: de
+status: true
+dependencies:
+  module:
+    - media
+    - system
+_core:
+  default_config_hash: j5zLMOdJBqC0bMvSdth5UebkprJB8g_2FXHqhfpJzow
+id: anonymous
+label: Gast
+weight: 0
+is_admin: false
+permissions:
+  - 'access content'
+  - 'view media'

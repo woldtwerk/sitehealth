@@ -1,0 +1,22 @@
+uuid: d9da664e-24cb-4eb8-9f34-88661e447a71
+langcode: de
+status: true
+dependencies:
+  module:
+    - system
+  theme:
+    - sitehealth
+_core:
+  default_config_hash: aeqlWs7HwctZeZC7ADcbxfqehJzBRfZKmuZz3DsH3_4
+id: sitehealth_messages
+theme: sitehealth
+region: header
+weight: 0
+provider: null
+plugin: system_messages_block
+settings:
+  id: system_messages_block
+  label: Status-Nachrichten
+  label_display: '0'
+  provider: system
+visibility: {  }

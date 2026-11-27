@@ -1,0 +1,6 @@
+_core:
+  default_config_hash: 25RDIxDHm10Cnilt_baw4F8-U2h6K_DrbY0KN-Gb7h8
+transpiler: esbuild
+minifier:
+  css: core
+  js: core

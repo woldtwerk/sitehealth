@@ -1,0 +1,38 @@
+uuid: 5b7f587b-79e7-4772-a6e4-744796cc26fe
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: a7fba3d93b5ee752
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        title:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+        description:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Empty state (shadcn/ui)'
+id: sdc.sitehealth.empty-state
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:empty-state'

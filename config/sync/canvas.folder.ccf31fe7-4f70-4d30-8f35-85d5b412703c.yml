@@ -1,0 +1,11 @@
+uuid: ccf31fe7-4f70-4d30-8f35-85d5b412703c
+langcode: de
+status: true
+dependencies:
+  config:
+    - canvas.component.block.views_block.who_s_new-block_1
+name: User
+configEntityTypeId: component
+weight: 0
+items:
+  - block.views_block.who_s_new-block_1

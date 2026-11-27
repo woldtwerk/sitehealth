@@ -1,0 +1,13 @@
+uuid: 9911a627-d1c5-424c-9386-1d17e85cac4b
+langcode: de
+status: true
+dependencies:
+  module:
+    - node
+_core:
+  default_config_hash: KgGJDZFpMaz_8bTv6fN1bXS3Qi5LWmRJI9R53kEGsNQ
+id: node.teaser
+label: Anrisstext
+description: ''
+targetEntityType: node
+cache: true

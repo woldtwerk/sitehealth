@@ -1,0 +1,25 @@
+uuid: 5e8ff1bb-7692-45e4-aaca-3b8a31e252b1
+langcode: de
+status: true
+dependencies:
+  module:
+    - system
+active_version: e4b42a08dabdc43f
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: system_branding_block
+        label: 'Branding der Website'
+        label_display: '0'
+        provider: system
+        use_site_logo: true
+        use_site_name: true
+        use_site_slogan: true
+    fallback_metadata:
+      slot_definitions: null
+label: 'Branding der Website'
+id: block.system_branding_block
+provider: system
+source: block
+source_local_id: system_branding_block

@@ -1,0 +1,22 @@
+uuid: ef26aef3-3187-405a-ac92-0a6c61813791
+langcode: de
+status: true
+dependencies:
+  module:
+    - system
+active_version: b03b16000e246f31
+versioned_properties:
+  active:
+    settings:
+      default_settings:
+        id: system_breadcrumb_block
+        label: Pfadnavigation
+        label_display: '0'
+        provider: system
+    fallback_metadata:
+      slot_definitions: null
+label: Pfadnavigation
+id: block.system_breadcrumb_block
+provider: system
+source: block
+source_local_id: system_breadcrumb_block

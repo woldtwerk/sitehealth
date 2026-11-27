@@ -1,0 +1,20 @@
+uuid: 57ddfb35-059a-488b-8600-1ef956c125b1
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: 9cdf4021f5f1d1e1
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions: {  }
+    fallback_metadata:
+      slot_definitions:
+        overview:
+          title: Overview
+label: 'Content tabs (shadcn/ui)'
+id: sdc.sitehealth.content-tabs
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:content-tabs'

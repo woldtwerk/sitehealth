@@ -1,0 +1,22 @@
+uuid: 9abfe4a3-48f0-4c6c-b32f-1b0c471e707a
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+_core:
+  default_config_hash: T0wbI6qVdThbbIqXDZFg_1VZ3_ittXBdEoUH7d7ux_E
+id: sitehealth_local_tasks
+theme: sitehealth
+region: content
+weight: -20
+provider: null
+plugin: local_tasks_block
+settings:
+  id: local_tasks_block
+  label: Tabs
+  label_display: '0'
+  provider: core
+  primary: true
+  secondary: true
+visibility: {  }

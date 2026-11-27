@@ -1,0 +1,10 @@
+uuid: b4f347ef-3579-4204-abb3-5c8c3b7a0c0a
+langcode: de
+status: true
+dependencies: {  }
+_core:
+  default_config_hash: 5B4_r5Vd0_9UaJwtAC5yFCm9-k8NNvp1xiQNhFFkknU
+id: long
+label: 'Standard-Datum lang'
+locked: false
+pattern: 'l, j F Y - H:i'

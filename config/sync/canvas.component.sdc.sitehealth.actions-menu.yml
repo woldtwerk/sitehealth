@@ -1,0 +1,28 @@
+uuid: a287b8e3-cf8a-4a65-bc26-9d80d22fcde9
+langcode: de
+status: true
+dependencies:
+  theme:
+    - sitehealth
+active_version: bb0ef3de3acc6709
+versioned_properties:
+  active:
+    settings:
+      prop_field_definitions:
+        label:
+          required: false
+          field_type: string
+          field_storage_settings: {  }
+          field_instance_settings: {  }
+          field_widget: string_textfield
+          default_value: null
+          expression: ℹ︎string␟value
+          derived_schema_metadata:
+            string_shape: {  }
+    fallback_metadata:
+      slot_definitions: {  }
+label: 'Actions menu (shadcn/ui)'
+id: sdc.sitehealth.actions-menu
+provider: sitehealth
+source: sdc
+source_local_id: 'sitehealth:actions-menu'

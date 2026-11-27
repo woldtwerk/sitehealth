@@ -1,0 +1,22 @@
+uuid: ebc1fc0e-3098-4a40-9fed-9dcd4dc837ba
+langcode: de
+status: true
+dependencies:
+  enforced:
+    module:
+      - canvas
+_core:
+  default_config_hash: xm9kkafQ4sECItPrag1uY1efaOowx0RctdMAN-8myNI
+name: 'Drupal Canvas – Block HTML (gesperrt)'
+format: canvas_html_block
+weight: 1000
+filters:
+  filter_html:
+    id: filter_html
+    provider: filter
+    status: true
+    weight: 0
+    settings:
+      allowed_html: '<strong> <em> <u> <a href> <p> <br> <ul> <ol> <li>'
+      filter_html_help: false
+      filter_html_nofollow: false

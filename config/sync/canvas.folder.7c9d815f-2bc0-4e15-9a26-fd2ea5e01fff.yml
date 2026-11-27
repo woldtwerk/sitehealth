@@ -1,0 +1,13 @@
+uuid: 7c9d815f-2bc0-4e15-9a26-fd2ea5e01fff
+langcode: de
+status: true
+dependencies:
+  config:
+    - canvas.component.block.views_block.content_recent-block_1
+    - canvas.component.block.views_block.who_s_online-who_s_online_block
+name: 'Listen (Ansichten)'
+configEntityTypeId: component
+weight: 0
+items:
+  - block.views_block.content_recent-block_1
+  - block.views_block.who_s_online-who_s_online_block
