@@ -1,6 +1,6 @@
 # Sitehealth core
 
-Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan_run` content entities, the four scan result tables) and who may see and start scans. It has no routes, UI or worker API; those belong to later modules or steps and build on this one. The module is not named `sitehealth` because the app theme has that machine name, and Drupal refuses a module and a theme with the same name.
+Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan_run` content entities, the four scan result tables) and who may see and start scans. It has no UI of its own and no worker API; the app screens are in `sitehealth_ui`, which uses the link templates and handlers below. The module is not named `sitehealth` because the app theme has that machine name, and Drupal refuses a module and a theme with the same name.
 
 ## Functionality
 
@@ -8,6 +8,7 @@ Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan
 - `ScanRun`: project, status, trigger, timestamps, the four mean scores, page and issue counters, error.
 - Tables `sitehealth_page`, `sitehealth_page_result`, `sitehealth_issue`, `sitehealth_link` in `hook_schema()`.
 - Permissions, access handlers and `ProjectAccess` for listings.
+- Link templates on `Project`: `add-form` `/projects/add`, `edit-form` `/projects/{sitehealth_project}/settings`, `delete-form` `/projects/{sitehealth_project}/delete` (routes from core's `DefaultHtmlRouteProvider`, made app pages by `sitehealth_ui`) and `collection` `/projects` (its route `entity.sitehealth_project.collection` is `sitehealth_ui`'s list page; core's delete form redirects there). No `canonical`: the dashboard is a `sitehealth_ui` route with `{project}`.
 - Cleanup of everything that hangs off a deleted project or scan run.
 
 ## Access
@@ -19,7 +20,7 @@ Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan
 
 `ProjectAccessControlHandler`: `view` and `scan` are allowed for an administrator, or for a member who also has `access sitehealth`; `update`, `delete` and create are for administrators only. Being a member without the permission grants nothing. `ScanRunAccessControlHandler` delegates `view` and `scan` to the project of the run; `update` and `delete` are administrator only; **create is always forbidden through the access API** and is done by code (storage `create()`), after the caller checked `scan` on the project.
 
-Cacheability: the membership verdict varies by `user` (membership is per user) and depends on the project entity (cache tag), the permission checks add `user.permissions`. A denied non-member keeps the `user` context so the denial is not reused for a member.
+Cacheability: an administrator's verdict is returned without the member check (its `user` context would make every project page uncacheable in Dynamic Page Cache); the membership verdict varies by `user` (membership is per user) and depends on the project entity (cache tag), the permission checks add `user.permissions`. A denied non-member keeps the `user` context so the denial is not reused for a member.
 
 Trap: `EntityAccessControlHandler` remembers results per request. Code that changes the members and checks access again in the same request needs `getAccessControlHandler(...)->resetCache()`; a normal request does not.
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\sitehealth_ui\Functional;
 
+use Drupal\sitehealth_core\Entity\Project;
 use Drupal\Tests\BrowserTestBase;
+use Drupal\user\UserInterface;
 
 /**
  * Tests the routes of the app shell.
@@ -30,6 +32,16 @@ class AppPagesTest extends BrowserTestBase {
   protected $defaultTheme = 'stark';
 
   /**
+   * A member of the project, with "access sitehealth".
+   */
+  private UserInterface $member;
+
+  /**
+   * The project.
+   */
+  private Project $project;
+
+  /**
    * {@inheritdoc}
    *
    * The test base installs the default theme before the modules it depends on,
@@ -39,21 +51,30 @@ class AppPagesTest extends BrowserTestBase {
     parent::setUp();
     $this->container->get('theme_installer')->install(['sitehealth']);
     $this->config('system.theme')->set('default', 'sitehealth')->save();
+
+    $this->member = $this->drupalCreateUser(['access sitehealth']);
+    $this->project = Project::create([
+      'name' => 'Alpha <b>site</b>',
+      'base_url' => 'https://www.example.com',
+      'members' => [$this->member->id()],
+    ]);
+    $this->project->save();
   }
 
   /**
-   * Every route: 403 for anonymous, 200 with title and shell when logged in.
+   * Every route: 403 for anonymous, 200 with title and shell for a member.
    */
   public function testRoutes(): void {
+    $id = $this->project->id();
+    // The title is "Section – Project name"; the <h1> is the section.
     $pages = [
-      '/projects' => 'Projects',
-      '/projects/demo' => 'Dashboard',
-      '/projects/demo/dashboard' => 'Dashboard',
-      '/projects/demo/pages' => 'Pages',
-      '/projects/demo/accessibility' => 'Accessibility',
-      '/projects/demo/links' => 'Broken links',
-      '/projects/demo/scans' => 'Scan history',
-      '/projects/demo/settings' => 'Project settings',
+      '/projects' => ['Projects', 'Projects'],
+      "/projects/$id" => ['Dashboard', 'Dashboard – Alpha <b>site</b>'],
+      "/projects/$id/dashboard" => ['Dashboard', 'Dashboard – Alpha <b>site</b>'],
+      "/projects/$id/pages" => ['Pages', 'Pages – Alpha <b>site</b>'],
+      "/projects/$id/accessibility" => ['Accessibility', 'Accessibility – Alpha <b>site</b>'],
+      "/projects/$id/links" => ['Broken links', 'Broken links – Alpha <b>site</b>'],
+      "/projects/$id/scans" => ['Scan history', 'Scan history – Alpha <b>site</b>'],
     ];
 
     foreach (array_keys($pages) as $path) {
@@ -61,32 +82,51 @@ class AppPagesTest extends BrowserTestBase {
       $this->assertSession()->statusCodeEquals(403);
     }
 
+    // Logged in without the permission: still no access.
     $this->drupalLogin($this->drupalCreateUser());
-    foreach ($pages as $path => $title) {
+    foreach (array_keys($pages) as $path) {
+      $this->drupalGet($path);
+      $this->assertSession()->statusCodeEquals(403);
+    }
+
+    $this->drupalLogin($this->member);
+    foreach ($pages as $path => [$heading, $title]) {
       $this->drupalGet($path);
       $this->assertSession()->statusCodeEquals(200);
-      $this->assertSession()->elementTextEquals('css', 'main#main h1', $title);
+      $this->assertSession()->elementTextEquals('css', 'main#main h1', $heading);
       $this->assertSession()->elementExists('css', '#app-shell main#main');
-      $this->assertSession()->titleEquals($title . ' | Drupal');
+      // The label is user input: escaped in the title and the breadcrumb.
+      $this->assertEquals($title . ' | Drupal', $this->getSession()->getPage()->find('css', 'title')?->getText());
+      $this->assertSession()->responseNotContains('<b>site</b>');
       // Exactly one <h1>: the page title block is removed on app routes.
       $this->assertCount(1, $this->getSession()->getPage()->findAll('css', 'h1'));
     }
 
-    $this->drupalGet('/projects/unknown/dashboard');
+    // The breadcrumb: Projects / name / section.
+    $this->drupalGet("/projects/$id/pages");
+    $crumbs = $this->getSession()->getPage()->findAll('css', 'main#main nav ol li');
+    $texts = array_map(static fn ($li): string => $li->getText(), $crumbs);
+    $this->assertSame(['Projects /', 'Alpha <b>site</b> /', 'Pages'], $texts);
+    $this->assertSession()->linkByHrefExists("/projects/$id/dashboard");
+
+    $this->drupalGet('/projects/9999/dashboard');
     $this->assertSession()->statusCodeEquals(404);
+    // The old placeholder route is gone: the settings are the entity's form.
+    $this->drupalGet("/projects/$id/settings");
+    $this->assertSession()->statusCodeEquals(403);
   }
 
   /**
    * An htmx request gets the main content only, still with the heading.
    */
   public function testMainContentOnly(): void {
-    $this->drupalLogin($this->drupalCreateUser());
-    $this->drupalGet('/projects/demo/pages', ['query' => ['_wrapper_format' => 'drupal_htmx']]);
+    $this->drupalLogin($this->member);
+    $this->drupalGet('/projects/' . $this->project->id() . '/pages', ['query' => ['_wrapper_format' => 'drupal_htmx']]);
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->elementExists('css', 'h1');
     $this->assertSession()->elementNotExists('css', '#app-shell');
     $this->assertSession()->elementNotExists('css', 'main#main');
-    $this->assertSession()->titleEquals('Pages');
+    $this->assertEquals('Pages – Alpha <b>site</b>', $this->getSession()->getPage()->find('css', 'title')?->getText());
   }
 
   /**
@@ -95,7 +135,7 @@ class AppPagesTest extends BrowserTestBase {
   public function testFrontPageRedirect(): void {
     $this->drupalGet('<front>');
     $this->assertSession()->addressEquals('/');
-    $this->drupalLogin($this->drupalCreateUser());
+    $this->drupalLogin($this->member);
     $this->drupalGet('<front>');
     $this->assertSession()->addressEquals('/projects');
   }
@@ -104,7 +144,7 @@ class AppPagesTest extends BrowserTestBase {
    * The sidebar_state cookie decides the initial state, per request.
    */
   public function testSidebarCookie(): void {
-    $this->drupalLogin($this->drupalCreateUser());
+    $this->drupalLogin($this->member);
     $this->drupalGet('/projects');
     $this->assertSession()->elementAttributeContains('css', '#app-shell', 'data-sidebar-state', 'expanded');
     $this->getSession()->setCookie('sidebar_state', 'false');
@@ -141,7 +181,11 @@ class AppPagesTest extends BrowserTestBase {
    * by the linkset test below and checked by hand against the real site.
    */
   public function testAdminMenuSlot(): void {
-    $this->drupalLogin($this->drupalCreateUser(['access administration pages', 'administer site configuration']));
+    $this->drupalLogin($this->drupalCreateUser([
+      'access sitehealth',
+      'access administration pages',
+      'administer site configuration',
+    ]));
     foreach (['/projects', '/admin/config'] as $path) {
       $this->drupalGet($path);
       $this->assertSession()->statusCodeEquals(200);
@@ -164,25 +208,37 @@ class AppPagesTest extends BrowserTestBase {
    * App pages are served from Dynamic Page Cache.
    *
    * The shell's user-specific parts (sidebar, user menu) are in placeholders.
+   * The access result of a project varies by user for members (membership is
+   * per user), and a response with the "user" context is never served from
+   * Dynamic Page Cache (core's auto-placeholder conditions): member pages are
+   * uncacheable there, only the placeholders (sidebar, user menu) are
+   * render-cached. The administrator's verdict has no "user" context, so
+   * administrators with the same permissions share an entry.
    */
   public function testDynamicPageCache(): void {
-    $first = $this->drupalCreateUser();
-    $second = $this->drupalCreateUser();
+    $path = '/projects/' . $this->project->id() . '/dashboard';
+    $first = $this->drupalCreateUser(['administer sitehealth projects']);
+    $second = $this->drupalCreateUser(['administer sitehealth projects']);
 
     $this->drupalLogin($first);
-    $this->drupalGet('/projects/demo/dashboard');
+    $this->drupalGet($path);
     $this->assertSession()->responseHeaderEquals('X-Drupal-Dynamic-Cache', 'MISS');
-    $this->drupalGet('/projects/demo/dashboard');
+    $this->drupalGet($path);
     $this->assertSession()->responseHeaderEquals('X-Drupal-Dynamic-Cache', 'HIT');
     // Replaced before the response is sent (no BigPipe).
     $this->assertSession()->responseNotContains('drupal-render-placeholder');
 
-    // The page no longer varies by user: with the same permissions the second
-    // user shares the entry. What differs per user (name, account menu) is in
-    // the placeholders, rendered per request (and render-cached per user).
+    // The page does not vary by user for administrators: with the same
+    // permissions the second one shares the entry. What differs per user (name,
+    // account menu) is in the placeholders, rendered per request.
     $this->drupalLogin($second);
-    $this->drupalGet('/projects/demo/dashboard');
+    $this->drupalGet($path);
     $this->assertSession()->responseHeaderEquals('X-Drupal-Dynamic-Cache', 'HIT');
+
+    // A member: the verdict varies by user, so the page is not cached.
+    $this->drupalLogin($this->member);
+    $this->drupalGet($path);
+    $this->assertSession()->responseHeaderEquals('X-Drupal-Dynamic-Cache', 'UNCACHEABLE (poor cacheability)');
   }
 
   /**

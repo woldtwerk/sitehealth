@@ -1,9 +1,10 @@
 name: Sitehealth UI
 type: module
-description: 'App shell of Sitehealth: routes, placeholder pages, sidebar menu, project switcher and htmx navigation.'
+description: 'App shell of Sitehealth: routes, projects, sidebar menu, project switcher, htmx navigation and forms.'
 package: Custom
 core_version_requirement: ^11.3
 interface translation project: sitehealth_ui
 interface translation server pattern: modules/custom/sitehealth_ui/translations/%language.po
 dependencies:
+  - sitehealth_core:sitehealth_core
   - sdc_islands:sdc_islands

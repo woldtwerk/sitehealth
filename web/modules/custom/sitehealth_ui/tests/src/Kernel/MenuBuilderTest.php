@@ -12,8 +12,8 @@ use Drupal\KernelTests\KernelTestBase;
 use Drupal\sdc_islands\Ssr\DataFetcher;
 use Drupal\sitehealth_ui\Navigation\MenuBuilder;
 use Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink;
-use Drupal\sitehealth_ui\Project\DemoProjectProvider;
-use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
+use Drupal\sitehealth_core\Entity\Project;
+use Drupal\user\Entity\User;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
@@ -32,7 +32,7 @@ class MenuBuilderTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user', 'sitehealth_ui'];
+  protected static $modules = ['system', 'user', 'field', 'options', 'sitehealth_core', 'sitehealth_ui'];
 
   /**
    * {@inheritdoc}
@@ -51,6 +51,10 @@ class MenuBuilderTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('sitehealth_project');
+    // Takes uid 1, which bypasses every access check.
+    User::create(['name' => 'root', 'status' => 1])->save();
     $this->installConfig(['system', 'sitehealth_ui']);
     $this->container->get('router.builder')->rebuild();
     $this->container->get('plugin.manager.menu.link')->rebuild();
@@ -59,23 +63,35 @@ class MenuBuilderTest extends KernelTestBase {
   /**
    * Makes a route the current one, with its {project} value if it has one.
    */
-  private function setCurrentRoute(string $name, ?string $project = NULL): void {
+  private function setCurrentRoute(string $name, int|string|null $project = NULL): void {
     $request = Request::create('/');
     $request->setSession(new Session(new MockArraySessionStorage()));
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, $name);
     $route = $this->container->get('router.route_provider')->getRouteByName($name);
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
     if ($project !== NULL) {
-      $request->attributes->set('project', $project);
-      $request->attributes->set('_raw_variables', new InputBag(['project' => $project]));
+      $request->attributes->set('_raw_variables', new InputBag(['project' => (string) $project]));
     }
     $this->container->get('request_stack')->push($request);
   }
 
   /**
-   * Anonymous users get no items: every app route needs a login.
+   * Creates a project with the members.
+   *
+   * @param array<int|string|null> $members
+   *   The member user IDs.
+   */
+  private function createProject(string $name, array $members = []): Project {
+    $project = Project::create(['name' => $name, 'base_url' => 'https://www.example.com', 'members' => $members]);
+    $project->save();
+    return $project;
+  }
+
+  /**
+   * Anonymous users get no items: every app route needs a permission.
    */
   public function testAnonymousSeesNothing(): void {
+    $this->createProject('Alpha');
     $this->setUpCurrentUser();
     // setUpCurrentUser() creates an authenticated user; switch back.
     $this->container->get('current_user')->setAccount(new AnonymousUserSession());
@@ -84,25 +100,27 @@ class MenuBuilderTest extends KernelTestBase {
     $cacheability = new CacheableMetadata();
     $this->assertSame([], $builder->items('sitehealth-project', $cacheability));
     $this->assertSame([], $builder->items('sitehealth', $cacheability));
-    $this->assertContains('user.roles:authenticated', $cacheability->getCacheContexts());
+    $this->assertContains('user.permissions', $cacheability->getCacheContexts());
   }
 
   /**
-   * The project menu: order, icons, hrefs with the placeholder, aliases.
+   * The project menu of a member: order, icons, placeholder hrefs, no Settings.
    */
-  public function testProjectItems(): void {
-    $this->setUpCurrentUser();
-    $this->setCurrentRoute('sitehealth_ui.pages', 'demo');
+  public function testProjectItemsOfMember(): void {
+    $user = $this->setUpCurrentUser([], ['access sitehealth']);
+    $project = $this->createProject('Alpha', [$user->id()]);
+    $this->setCurrentRoute('sitehealth_ui.pages', $project->id());
 
     $cacheability = new CacheableMetadata();
     $items = $this->container->get(MenuBuilder::class)->items('sitehealth-project', $cacheability);
 
+    // Settings is the edit form: administrators only.
     $this->assertSame(
-      ['dashboard', 'pages', 'accessibility', 'links', 'scans', 'settings'],
+      ['dashboard', 'pages', 'accessibility', 'links', 'scans'],
       array_map(static fn (array $item): string => substr($item['id'], strlen('sitehealth_ui.menu.')), $items),
     );
     // The href is built with the placeholder whatever the current project is:
-    // the island survives navigation and swaps the slug on the client.
+    // the island survives navigation and swaps the ID on the client.
     $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/dashboard', $items[0]['href']);
     $this->assertSame(['/projects/' . ProjectMenuLink::PLACEHOLDER], $items[0]['aliases']);
     $this->assertSame('layout-dashboard', $items[0]['icon']);
@@ -111,36 +129,90 @@ class MenuBuilderTest extends KernelTestBase {
 
     $contexts = $cacheability->getCacheContexts();
     $this->assertContains('route', $contexts);
+    $this->assertContains('user', $contexts);
     $this->assertContains('languages:language_interface', $contexts);
     $this->assertContains('config:system.menu.sitehealth-project', $cacheability->getCacheTags());
+    $this->assertContains('sitehealth_project_list', $cacheability->getCacheTags());
   }
 
   /**
-   * The link plugin fills {project} from the current route.
+   * Administrators also get Settings, with the entity route's parameter name.
+   */
+  public function testProjectItemsOfAnAdministrator(): void {
+    $this->setUpCurrentUser([], ['administer sitehealth projects']);
+    $project = $this->createProject('Alpha');
+    $this->setCurrentRoute('entity.sitehealth_project.edit_form', $project->id());
+
+    $items = $this->container->get(MenuBuilder::class)->items('sitehealth-project', new CacheableMetadata());
+    $this->assertCount(6, $items);
+    $this->assertSame('sitehealth_ui.menu.settings', $items[5]['id']);
+    $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/settings', $items[5]['href']);
+  }
+
+  /**
+   * Outside a project the links still exist.
+   *
+   * The first accessible project's ID makes the access check of the menu tree
+   * upcast; the hrefs hide it.
+   */
+  public function testProjectItemsOutsideProject(): void {
+    $user = $this->setUpCurrentUser([], ['access sitehealth']);
+    $this->createProject('Other');
+    $mine = $this->createProject('Mine', [$user->id()]);
+    $this->setCurrentRoute('entity.sitehealth_project.collection');
+
+    $link = $this->container->get('plugin.manager.menu.link')->createInstance('sitehealth_ui.menu.dashboard');
+    $this->assertSame(['project' => (string) $mine->id()], $link->getRouteParameters());
+
+    $items = $this->container->get(MenuBuilder::class)->items('sitehealth-project', new CacheableMetadata());
+    $this->assertCount(5, $items);
+    $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/pages', $items[1]['href']);
+  }
+
+  /**
+   * Without a project there is no project navigation (nothing to check).
+   */
+  public function testNoProjectNoProjectItems(): void {
+    $this->setUpCurrentUser([], ['access sitehealth']);
+    $this->setCurrentRoute('entity.sitehealth_project.collection');
+    $this->assertSame([], $this->container->get(MenuBuilder::class)->items('sitehealth-project', new CacheableMetadata()));
+  }
+
+  /**
+   * The link plugin fills the project from the current route.
    */
   public function testProjectParameterFromRoute(): void {
+    $user = $this->setUpCurrentUser([], ['administer sitehealth projects']);
+    $project = $this->createProject('Alpha', [$user->id()]);
     $manager = $this->container->get('plugin.manager.menu.link');
 
-    // Not on a project route: the placeholder, so the link still has a URL.
-    $this->setCurrentRoute('sitehealth_ui.projects');
+    $this->setCurrentRoute('sitehealth_ui.pages', $project->id());
     $link = $manager->createInstance('sitehealth_ui.menu.dashboard');
-    $this->assertSame(['project' => ProjectMenuLink::PLACEHOLDER], $link->getRouteParameters());
-    $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/dashboard', $link->getUrlObject()->toString());
+    $this->assertSame(['project' => (string) $project->id()], $link->getRouteParameters());
+    $this->assertSame('/projects/' . $project->id() . '/dashboard', $link->getUrlObject()->toString());
+    $this->assertSame(['route', 'user', 'user.permissions'], $link->getCacheContexts());
+    $this->assertSame(['sitehealth_project_list'], $link->getCacheTags());
 
+    // On the edit form the raw parameter is sitehealth_project.
     $this->container->get('request_stack')->pop();
-    $this->setCurrentRoute('sitehealth_ui.settings', 'demo');
-    $link = $manager->createInstance('sitehealth_ui.menu.dashboard');
-    $this->assertSame(['project' => 'demo'], $link->getRouteParameters());
-    $this->assertSame('/projects/demo/dashboard', $link->getUrlObject()->toString());
-    $this->assertSame(['route'], $link->getCacheContexts());
+    $request = Request::create('/');
+    $request->setSession(new Session(new MockArraySessionStorage()));
+    $route = $this->container->get('router.route_provider')->getRouteByName('entity.sitehealth_project.edit_form');
+    $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $route);
+    $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'entity.sitehealth_project.edit_form');
+    $request->attributes->set('_raw_variables', new InputBag(['sitehealth_project' => (string) $project->id()]));
+    $this->container->get('request_stack')->push($request);
+    $settings = $manager->createInstance('sitehealth_ui.menu.settings');
+    $this->assertSame(['sitehealth_project' => (string) $project->id()], $settings->getRouteParameters());
+    $this->assertSame('/projects/' . $project->id() . '/settings', $settings->getUrlObject()->toString());
   }
 
   /**
    * The global menu has the project list, without a project parameter.
    */
   public function testGlobalMenu(): void {
-    $this->setUpCurrentUser();
-    $this->setCurrentRoute('sitehealth_ui.projects');
+    $this->setUpCurrentUser([], ['access sitehealth']);
+    $this->setCurrentRoute('entity.sitehealth_project.collection');
     $items = $this->container->get(MenuBuilder::class)->items('sitehealth', new CacheableMetadata());
     $this->assertCount(1, $items);
     $this->assertSame('/projects', $items[0]['href']);
@@ -152,7 +224,7 @@ class MenuBuilderTest extends KernelTestBase {
    * The account menu: icons by route, log out without a CSRF token.
    */
   public function testAccountMenu(): void {
-    $this->setCurrentRoute('sitehealth_ui.projects');
+    $this->setCurrentRoute('entity.sitehealth_project.collection');
     $builder = $this->container->get(MenuBuilder::class);
 
     $this->setUpCurrentUser();
@@ -169,7 +241,7 @@ class MenuBuilderTest extends KernelTestBase {
    * Administration is in the account menu for users who may open system.admin.
    */
   public function testAccountMenuWithAdministration(): void {
-    $this->setCurrentRoute('sitehealth_ui.projects');
+    $this->setCurrentRoute('entity.sitehealth_project.collection');
     // system.admin also needs an accessible child link in the admin menu.
     $this->setUpCurrentUser([], ['access administration pages', 'administer site configuration']);
     $builder = $this->container->get(MenuBuilder::class);
@@ -180,17 +252,6 @@ class MenuBuilderTest extends KernelTestBase {
     $this->assertSame('/admin', $items[1]['href']);
     $this->assertTrue($items[1]['boost']);
     $this->assertContains('user.permissions', $cacheability->getCacheContexts());
-  }
-
-  /**
-   * The demo provider lists two projects and finds them by slug.
-   */
-  public function testDemoProjects(): void {
-    $provider = $this->container->get(ProjectProviderInterface::class);
-    $this->assertInstanceOf(DemoProjectProvider::class, $provider);
-    $this->assertCount(2, $provider->getProjects());
-    $this->assertSame('Demo project', $provider->getProject('demo')?->name);
-    $this->assertNull($provider->getProject('nope'));
   }
 
 }

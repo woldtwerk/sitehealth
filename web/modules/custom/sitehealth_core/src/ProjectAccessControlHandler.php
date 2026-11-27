@@ -36,6 +36,13 @@ final class ProjectAccessControlHandler extends EntityAccessControlHandler {
     if (!in_array($operation, self::MEMBER_OPERATIONS, TRUE)) {
       return $admin;
     }
+    // An administrator's verdict must not carry the member check's "user"
+    // context: a response that varies by "user" is never served from Dynamic
+    // Page Cache (core's auto-placeholder conditions), so every project page
+    // of an administrator would be uncacheable.
+    if ($admin->isAllowed()) {
+      return $admin;
+    }
     // Membership is per user and changes with the project.
     $member = AccessResult::allowedIf($entity instanceof Project && $entity->isMember($account))
       ->cachePerUser()

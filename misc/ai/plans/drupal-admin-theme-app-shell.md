@@ -195,6 +195,22 @@ Sitehealth build (Nov 2026). Each step names a verifiable result.
 - Icons: lucide names in `metadata.icon`; keep the name-to-component map in a
   module the theme tests can check against the YAML.
 
+### htmx forms (findings)
+
+- **Core already has htmx form support** (`FormBuilder`): for any request with `HX-Request` it calls `$form_state->disableRedirect()`, so the form is **rebuilt, not redirected**; a redirect subscriber alone never sees a form redirect. Re-enable it in a last submit handler. Handlers of a pressed button replace the form-level ones, so add the handler to the form and to every element with `#submit` (an `#after_build` is too early: `FormBuilder` sets the triggering element's handlers after it).
+- **`#action` is a placeholder** (`form_action_p_…`, replaced when the response is sent). Use the placeholder as the value of `hx-post`; it is replaced together with `action`. The real action keeps the query, drops `_wrapper_format`.
+- **Core adds an OOB swap of the new `form_build_id`** (`data-hx-swap-oob`) when `HX-Target` does not end in `-form`. With `hx-target="#main"` htmx pulls the input out of the response and the swapped form has none: remove the attribute.
+- **Core's Htmx helper writes `data-hx-*` attributes**; a check for `hx-*` attributes (boost exclusion) must cover both.
+- **Elements default into a form after `hook_form_alter()`** and only where the key is unset: setting `#pre_render` or `#after_build` in the alter replaces the defaults (`preRenderForm()` writes method and action; the form had no `action`). Merge with `ElementInfoManager::getInfoProperty('form', …)`.
+- **Decide on `hx-*` after the build:** `enctype=multipart` and `#ajax` are known only then (`#after_build`).
+- **Core's `_wrapper_format` for POST:** `HtmxRenderer` is chosen by the query parameter, so the POST needs it in the URL (the request hook adds it for every `#main` target); the form action must not carry it.
+- **`/batch` is an `_admin_route`:** "is it a shell route?" is not enough to send a redirect as `HX-Location`; keep the no-swap path list in PHP and JS in sync. Redirects to other hosts must be `HX-Redirect` (an XHR cannot follow them).
+- **Entity `_entity_access` and Dynamic Page Cache:** an access result with the `user` context makes the response `UNCACHEABLE (poor cacheability)`. `orIf()` merges the cacheability of both sides, so an administrator's allowed result carried the member check's `user`: return the administrator's result alone.
+- **Entity routes and placeholders:** core adds `\d+` for serial IDs; URL generation with a placeholder then throws. A `_entity_access` route also cannot be access-checked with a placeholder (the menu tree's check upcasts): use a real ID for the check and replace it in the props.
+- **Stale islands outside `#main`:** the sidebar does not know a new project. A response header `HX-Trigger` plus a client-side fetch of the panel from a full page response fixes it without a reload.
+- **Headers in Mink:** `setRequestHeader()` only applies to the driver's own requests; a raw `BrowserKit` client needs `setServerParameter('HTTP_HX_REQUEST', …)`.
+- **Errors:** htmx does not swap 4xx/5xx; for a form POST swap them (Drupal's error page), there is no link to hand to the browser.
+
 ### Admin CSS pitfalls (core `system.admin.css` and friends)
 
 - **Core hardcodes text colors for white** (`.system-modules label #1d1d1d`,
@@ -324,4 +340,4 @@ English source strings; German in the UI module's `translations/de.po`
 - No real-browser automated test of the htmx island lifecycle yet.
 - Some core admin screens (Views UI, Field UI, layout builder) look rough
   without Claro styling.
-- Admin form submits reload until the htmx form integration exists.
+- Admin form submits reload; the htmx form integration is for app routes only.

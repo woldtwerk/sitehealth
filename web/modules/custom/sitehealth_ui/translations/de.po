@@ -20,8 +20,8 @@ msgstr ""
 msgid "Sitehealth UI"
 msgstr "Sitehealth-Oberfläche"
 
-msgid "App shell of Sitehealth: routes, placeholder pages, sidebar menu, project switcher and htmx navigation."
-msgstr "App-Rahmen von Sitehealth: Routen, Platzhalterseiten, Seitenleisten-Menü, Projektwechsler und htmx-Navigation."
+msgid "App shell of Sitehealth: routes, projects, sidebar menu, project switcher, htmx navigation and forms."
+msgstr "App-Rahmen von Sitehealth: Routen, Projekte, Seitenleisten-Menü, Projektwechsler, htmx-Navigation und -Formulare."
 
 # sitehealth_ui.links.menu.yml: with context, so they never collide with the
 # msgids of shipped configuration ("Pages", "Administration").
@@ -68,14 +68,26 @@ msgid "Scan history"
 msgstr "Scan-Verlauf"
 
 # src/Controller/AppPageController.php
-msgid "Project settings"
-msgstr "Projekteinstellungen"
+msgid "No projects yet"
+msgstr "Noch keine Projekte"
+
+msgid "Add a project to start scanning a website."
+msgstr "Lege ein Projekt an, um eine Website zu scannen."
+
+msgid "You are not a member of any project yet. Ask an administrator to add you."
+msgstr "Du bist noch in keinem Projekt Mitglied. Frag eine Administratorin oder einen Administrator, ob sie dich hinzufügen."
+
+msgid "Add project"
+msgstr "Projekt hinzufügen"
+
+msgid "Last scan"
+msgstr "Letzter Scan"
+
+msgid "@section – @project"
+msgstr "@section – @project"
 
 msgid "Coming soon"
 msgstr "Demnächst verfügbar"
-
-msgid "All projects you can access, with their latest scores, will be listed here."
-msgstr "Hier siehst du bald alle Projekte, auf die du Zugriff hast, mit ihren aktuellen Werten."
 
 msgid "Score cards, the trend chart and the scan status will appear here."
 msgstr "Hier erscheinen bald die Kennzahlen, das Trenddiagramm und der Scan-Status."
@@ -91,9 +103,6 @@ msgstr "Hier erscheinen bald defekte Links mit Quellseite und HTTP-Status."
 
 msgid "All scan runs of this project will appear here."
 msgstr "Hier erscheinen bald alle Scans dieses Projekts."
-
-msgid "Base URL, page limit, URL patterns and schedule will be configured here."
-msgstr "Hier stellst du bald Basis-URL, Seitenlimit, URL-Muster und Zeitplan ein."
 
 # src/Hook/ShellHooks.php
 msgid "Toggle sidebar"
@@ -120,3 +129,14 @@ msgstr "Dunkelmodus"
 # src/Hook/ShellHooks.php (admin menu)
 msgid "Administration menu"
 msgstr "Administrationsmenü"
+
+# src/Hook/ShellHooks.php, src/Navigation/ShellBuilder.php (project switcher)
+msgid "No projects"
+msgstr "Keine Projekte"
+
+# src/Hook/FormHooks.php (status messages after saving a project)
+msgid "Created project %label."
+msgstr "Projekt %label angelegt."
+
+msgid "Saved project %label."
+msgstr "Projekt %label gespeichert."

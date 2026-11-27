@@ -30,7 +30,7 @@ ddev drush asset-pipeline:build
 
 `templates/layout/page.html.twig` renders the app shell when
 `sitehealth_shell` is set (by `sitehealth_ui`, for its app routes) and the plain
-layout otherwise. Components: `app-sidebar` (island: brand, project switcher,
+layout otherwise. Components: `app-sidebar` (island: brand, project switcher ("Add project" / "No projects" when empty),
 navigation, user menu, mobile Sheet; groups and user links are Drupal menus passed as props, icons are lucide names mapped in `lib/nav-icons.ts`; rendered through a lazy builder of `sitehealth_ui`), `page-header` (Twig only: breadcrumb and
 `<h1>`) and `empty-state` (server-rendered card). `ui/sidebar.tsx` is a reduced
 shadcn sidebar without provider, `ui/sheet.tsx` and `ui/avatar.tsx` are plain

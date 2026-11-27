@@ -36,6 +36,11 @@ props:
             type: string
           name:
             type: string
+    addProjectUrl:
+      type: string
+      format: uri-reference
+      title: URL of the add project form
+      description: Only for users who may create projects; offered when there are no projects.
     groups:
       type: array
       title: Navigation groups
@@ -120,6 +125,10 @@ props:
         selectProject:
           type: string
         allProjects:
+          type: string
+        noProjects:
+          type: string
+        addProject:
           type: string
         userMenu:
           type: string

@@ -33,7 +33,7 @@ final class FrontPageRedirectSubscriber implements EventSubscriberInterface {
     $request = $event->getRequest();
     if ($request->getPathInfo() === '/' && $request->isMethodCacheable()) {
       // 302: the target may change per user later.
-      $event->setResponse(new RedirectResponse(Url::fromRoute('sitehealth_ui.projects')->toString(), 302));
+      $event->setResponse(new RedirectResponse(Url::fromRoute('entity.sitehealth_project.collection')->toString(), 302));
     }
   }
 

@@ -5,7 +5,7 @@
 # msgids of shipped configuration (views, menu labels), which a translation
 # without context would overwrite on import (see translations/de.po).
 #
-# The project links use ProjectMenuLink, which fills the {project} route
+# The project links use ProjectMenuLink, which fills the project route
 # parameter from the current route.
 sitehealth_ui.menu.dashboard:
   title: Dashboard
@@ -61,17 +61,20 @@ sitehealth_ui.menu.scans:
 sitehealth_ui.menu.settings:
   title: Settings
   title_context: Sitehealth sidebar
-  route_name: sitehealth_ui.settings
+  route_name: entity.sitehealth_project.edit_form
   menu_name: sitehealth-project
   class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
   weight: 50
   metadata:
     icon: settings
+    # The edit form's route takes the project as {sitehealth_project}. It is
+    # for administrators: the link is not shown to members.
+    project_parameter: sitehealth_project
 
 sitehealth_ui.menu.projects:
   title: Projects
   title_context: Sitehealth sidebar
-  route_name: sitehealth_ui.projects
+  route_name: entity.sitehealth_project.collection
   menu_name: sitehealth
   weight: 0
   metadata:

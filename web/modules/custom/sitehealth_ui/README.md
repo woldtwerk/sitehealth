@@ -1,25 +1,51 @@
 # Sitehealth UI
 
-Owns the app shell of Sitehealth: routes, placeholder pages, the sidebar menu, the project switcher data and the htmx navigation glue. The markup of the shell lives in the `sitehealth` theme (`page.html.twig`, the `app-sidebar` island); real screens, entities and permissions belong to other modules (no dependency on `sitehealth` yet).
+Owns the app shell of Sitehealth: routes, the project list and forms, placeholder pages, the sidebar menu, the project switcher data and the htmx navigation and form glue. The markup of the shell lives in the `sitehealth` theme (`page.html.twig`, the `app-sidebar` island); entities and permissions are in `sitehealth_core` (a dependency).
 
 ## Functionality
 
-- Routes `/projects` and `/projects/{project}/…` (`dashboard`, `pages`, `accessibility`, `links`, `scans`, `settings`; `/projects/{project}` is an alias of the dashboard, not a redirect). `{project}` is a plain slug.
-- Every page is a `sitehealth:page-header` (breadcrumb and the `<h1>`) plus an `sitehealth:empty-state` card.
+- Routes: the project list `/projects` (`entity.sitehealth_project.collection`), the sections `/projects/{project}/…` (`dashboard`, `pages`, `accessibility`, `links`, `scans`; `/projects/{project}` is an alias of the dashboard, not a redirect) and the Project entity's forms `/projects/add`, `/projects/{sitehealth_project}/settings`, `/projects/{sitehealth_project}/delete`. `{project}` is the entity ID, upcast to the Project entity.
+- The list page is server-rendered (`templates/sitehealth-project-list.html.twig`): name (link to the dashboard), base URL, member count, schedule, last scan ("—" until scans exist), an "Add project" button for administrators (plain markup in the controller output, not a local action: blocks are not part of a main-content-only htmx response) and an empty state (CTA for administrators).
+- The sections are placeholders: `sitehealth:page-header` (breadcrumb Projects / name / section and the `<h1>`) plus an `sitehealth:empty-state` card. Their page title is `Section – Project name` (`_title_callback`, `AppPageController::title()`), the controllers set no `#title` (it would override the callback) and add the project as cacheable dependency, so a rename invalidates title and breadcrumb.
 - The sidebar items are Drupal menus (`sitehealth-project`, `sitehealth`, plus core's `account` for the user menu), turned into island props by `MenuBuilder`; `ProjectProviderInterface` provides the projects.
-- `js/shell.ts` connects core htmx to the shell and toggles the sidebar.
+- `js/shell.ts` connects core htmx to the shell, toggles the sidebar and handles htmx forms (see "Forms").
 - Logged-in users are redirected from `/` to `/projects`.
 - Admin routes (`/admin/*`, `_admin_route`) render inside the shell too, with the admin menu in the header (see "Admin pages").
 
 ## Routes and access
 
-All routes share one requirement through the YAML anchor `app_access` at the top of `sitehealth_ui.routing.yml` (`_user_is_logged_in`). Replace that block with the real permission once it exists. The route option `_sitehealth_ui_app` makes the theme render the shell, and so do administrative routes (`AdminContext::isAdminRoute()`, i.e. `_admin_route`, everything below `/admin`). Other pages (login, user forms) keep the plain layout and normal reloads.
+The route option `_sitehealth_ui_app` makes the theme render the shell, and so do administrative routes (`AdminContext::isAdminRoute()`, i.e. `_admin_route`, everything below `/admin`). Other pages (login, user forms) keep the plain layout and normal reloads. The Project entity's add/edit/delete routes come from its link templates (core's `DefaultHtmlRouteProvider`, not the admin provider); `RouteSubscriber` adds the option and drops core's `\d+` requirement of `{sitehealth_project}` (URL generation would refuse the sidebar's `__project__` placeholder in the Settings link).
+
+| Route | Requirement |
+| --- | --- |
+| `/projects` | permission `access sitehealth` **or** `administer sitehealth projects` (`_permission` with `+`) |
+| `/projects/{project}` and sections | `_entity_access: project.view` (administrator, or member with `access sitehealth`) |
+| add / edit / delete | the entity's create / update / delete access: administrators only |
+
+A project the user may not view is 403, a missing one 404. Logged-in users without either permission get 403 on `/projects`, including after the front page redirect.
+
+**Dynamic Page Cache.** The access result of a member varies by `user` (membership is per user), and core never serves a response with the `user` context from Dynamic Page Cache (auto-placeholder conditions): member pages are `UNCACHEABLE (poor cacheability)`, only the placeholders (sidebar, user menu) are render-cached. `ProjectAccessControlHandler` returns the administrator's verdict without the `user` context, so administrator pages are cached and shared by administrators with the same permissions.
 
 Why a request subscriber for `/` and not `system.site:page.front`: with `/projects` as front page anonymous users would get "access denied" instead of the login form.
 
 ## Projects
 
-`ProjectProviderInterface` is the one place the shell gets projects from; `DemoProjectProvider` returns two static projects. Swap the service alias for an implementation backed by Project entities and return its real cacheability from `getCacheability()`.
+`ProjectProviderInterface` is the one place the shell gets projects from; `EntityProjectProvider` takes the IDs from `ProjectAccess::accessibleProjectIds()` (one query), loads them with one `loadMultiple()`, sorts them by label and keeps the list for the request. Its cacheability: contexts `user` and `user.permissions`, the tag `sitehealth_project_list` and the tags of every project. The result is used inside the lazy-built sidebar (switcher props) and by the list page. The switcher shows "Add project" (administrators) or "No projects" when empty.
+
+## Forms (Project add/edit/delete) and htmx submission
+
+`Hook\FormHooks` (`hook_form_alter()`) works on forms of `_sitehealth_ui_app` routes only; forms of admin routes keep their normal POST.
+
+- **Entity forms.** The existing handlers (`ContentEntityForm`, `ContentEntityDeleteForm`) are used. The alter adds a heading (page header with breadcrumb; the page title block is not rendered on app routes), the class `drupal-admin` (the form styling of the theme) and, for add/edit, a submit handler with the message ("Created project …", "Saved project …") and the redirect to the project dashboard. Delete uses core's redirect to the collection (`/projects`) and message.
+- **Opt-in (`#after_build`).** A form that qualifies gets `hx-post` (the form action: FormBuilder's placeholder is used as the value, replaced together with `action`), `hx-target="#main"` and `hx-swap="innerHTML transition:true"` (as the boosted links). The response is main-content-only because `shell.ts` adds `_wrapper_format=drupal_htmx` to every request that targets `#main`. It is decided in `#after_build`, not in the alter: file elements and `#ajax` are known only after the build.
+- **Left on a normal POST** (documented in `FormHooks`): a form with a `file`/`managed_file` element or `enctype=multipart/form-data`, a form with any element that has `#ajax` (Drupal's Ajax framework submits it), a form whose `#method` is not post or whose `#action` is not a local path, and `$form['#sitehealth_ui_htmx'] = FALSE`. Batch forms need no check: a batch is started by the submit handler and ends in a redirect to `/batch`, which the subscriber sends as `HX-Redirect` (normal navigation).
+- **Errors.** The re-rendered form with its messages is swapped into `#main`; `shell.ts` focuses the first invalid field (`aria-invalid`, `.error`), else the `<h1>`. A 4xx/5xx answer to a form post is swapped too (Drupal's error page), a POST cannot be handed to the browser. `form_build_id`/`form_token` are part of the form, a second submit after an error works (tested). Core adds an out-of-band swap of the new `form_build_id` input when the target is not a form; the swap into `#main` would lose that input, so the attribute is removed.
+- **Redirects.** Core disables every form redirect for requests with the `HX-Request` header (the form is rebuilt). A last submit handler (`enableRedirect`, added to the form and every element with `#submit`) switches that off again for htmx forms. `EventSubscriber\HtmxRedirectSubscriber` (response event, priority -10, after core's `RedirectResponseSubscriber`) then turns a `RedirectResponse` for a request with `HX-Request` into a 200 response without `Location`: `HX-Location` `{path, target: "#main", swap}` when the destination is an app or admin route of this site, otherwise `HX-Redirect` (other host, `/batch` (an admin route!), `/user/logout`, `update.php`, files, unknown paths, a project that no longer exists, the login page). History restores and non-htmx requests are untouched. The response varies by `HX-Request`. Status messages are in the session and show on the page htmx loads next.
+- **Stale sidebar.** The sidebar island is outside `#main`. Saving or deleting a project sets a request attribute (`Hook\ProjectHooks`), the subscriber adds `HX-Trigger: sitehealth:projects-changed`, and `shell.ts` fetches `#app-sidebar-panel` from a full page response after the next `#main` swap and swaps it (outerHTML).
+
+## Translations
+
+English literals in PHP, German in `translations/de.po` (informal "du"), no entries for strings core or sitehealth_core translate ("Project name", "Base URL", "Members", "Schedule", "Projects", "Pages", …) except the menu link titles (with `msgctxt`, see Menus). The project has no `locale:import-modules` script (CLAUDE.md mentions one); `ddev drush locale:update` imports the file. Check with `ddev exec msgfmt --check -o /dev/null web/modules/custom/sitehealth_ui/translations/de.po`.
 
 ## Menus (sidebar and user menu)
 
@@ -33,7 +59,7 @@ Why a request subscriber for `/` and not `system.site:page.front`: with `/projec
 
 ## Caching and lazy builders
 
-App pages are served from Dynamic Page Cache (measured: MISS, then HIT; same-permission users share the entry). The page itself varies by `route`, `user.roles:authenticated`, `cookies:sidebar_state`, `languages:language_interface` only; everything per user is behind placeholders (`ShellBuilder`, a `TrustedCallbackInterface` service used as `sitehealth_ui.shell_builder:method`):
+Administrator pages are served from Dynamic Page Cache (MISS, then HIT; same-permission administrators share the entry), member pages are not (see "Routes and access"). The page itself varies by `route`, `user.roles:authenticated`, `cookies:sidebar_state`, `languages:language_interface` only; everything per user is behind placeholders (`ShellBuilder`, a `TrustedCallbackInterface` service used as `sitehealth_ui.shell_builder:method`):
 
 - `sidebar()`: the sidebar island with navigation, project switcher and user menu (one React root: shared sidebar state, the mobile sheet renders both). Placeholder contexts `user`, `url.path`, `route`, `cookies:sidebar_state`, `languages:language_interface`; the render cache keeps the result (and so the SSR call) per those.
 - `adminMenu()`: the header slot content, admin routes only. Empty outside admin routes, without access to `system.admin`, and when the request has the header `X-Sitehealth-Admin-Menu: 1` (see below). Contexts `user`, `route`, `headers:X-Sitehealth-Admin-Menu`.
@@ -76,10 +102,6 @@ The Drupal `admin` menu is a shadcn NavigationMenu (island `sitehealth:admin-men
 - **Menu shape.** Level 2 as list; where level 3 exists (Configuration) it is a three-column grouped grid on `xl`, a single column below. Deeper levels are not shown. Click-only (hover timers of Radix made it flaky), `viewport={false}` so each content sits under its trigger. Below `md` a DropdownMenu with submenus.
 - The user menu (sidebar footer) has an "Administration" entry (`/admin`) for users with access to `system.admin`.
 
-## Translations
-
-English literals in PHP, German in `translations/de.po` (informal "du"), no entries for strings core translates, except the menu link titles (with `msgctxt`, see Menus). The project has no `locale:import-modules` script; `ddev drush locale:update` imports the file.
-
 ## Tests
 
-`tests/src/Kernel/MenuBuilderTest.php` (menu items, access, icons, `{project}` fill, account menu with Administration only with access, logout without token), `tests/src/Kernel/ShellBuilderTest.php` (sidebar props, admin menu skipped without fetching), `tests/src/Functional/AppPagesTest.php` (routes, htmx fragment, redirect, cookie, linkset flag, admin route in the shell, header slot, linkset access, Dynamic Page Cache HIT). The Kernel tests register a synthetic `DataFetcher` so the container compiles without Canvas. A test site renders no islands (no asset build, no sidecar), so the admin menu content is checked by hand. The linkset parser's test is in the theme (`ddev exec pnpm --filter @workspace/sitehealth test`). The functional test installs the theme in `setUp()` because the test base installs the default theme before the modules. Without a built SSR sidecar an HTML-only island such as the empty-state card renders nothing, so the test does not assert its text.
+`tests/src/Kernel/MenuBuilderTest.php` (menu items, access, icons, project parameter and its fallback, account menu with Administration only with access, logout without token), `tests/src/Kernel/ShellBuilderTest.php` (sidebar props: only own projects, empty switcher, admin menu skipped without fetching), `tests/src/Kernel/HtmxRedirectSubscriberTest.php` (redirect to `HX-Location` / `HX-Redirect`, non-htmx untouched), `tests/src/Unit/FormHooksTest.php` (which forms become htmx forms), `tests/src/Functional/AppPagesTest.php` (routes, titles, breadcrumb, htmx fragment, redirect, cookie, linkset flag, admin route in the shell, header slot, Dynamic Page Cache), `tests/src/Functional/ProjectScreensTest.php` (list, empty state, forms with a normal POST and with simulated htmx requests incl. error and second submit), `tests/src/Functional/MembershipTest.php` (member A sees only A, 403 on B, administrator sees all). Functional tests simulate htmx with the request headers (`HX-Request`, `HX-Target`, `_wrapper_format`); `setRequestHeader()` persists for the Mink session and only applies to the driver's own requests. The Kernel tests register a synthetic `DataFetcher` so the container compiles without Canvas. A test site renders no islands (no asset build, no sidecar), so the admin menu content is checked by hand. The linkset parser's test is in the theme (`ddev exec pnpm --filter @workspace/sitehealth test`). The functional test installs the theme in `setUp()` because the test base installs the default theme before the modules. Without a built SSR sidecar an HTML-only island such as the empty-state card renders nothing, so the test does not assert its text.

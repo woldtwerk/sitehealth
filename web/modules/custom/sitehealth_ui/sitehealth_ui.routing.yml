@@ -1,64 +1,84 @@
-# Every route of the app shell. ACCESS: all routes share the requirement of the
-# first route through the YAML anchor `app_access`; replace that one block with
-# the real permission once the `sitehealth` module provides it.
+# Every route of the app shell.
 #
 # `_sitehealth_ui_app` marks a route as an app page: the theme renders the
-# shell (sidebar, header) only for these.
-sitehealth_ui.projects:
+# shell (sidebar, header) only for these. The routes of the Project entity
+# (add, edit, delete) come from sitehealth_core's link templates and get the
+# option from RouteSubscriber.
+#
+# ACCESS. The list needs either permission; every project route asks the
+# access handler of the project (`_entity_access`), which lets administrators
+# and members with "access sitehealth" view and only administrators change.
+# {project} is the project's entity ID, upcast to the entity (a project the
+# user may not view is a 403, a missing one a 404).
+#
+# The list route has the name core's delete form redirects to (the entity's
+# `collection` link template).
+entity.sitehealth_project.collection:
   path: /projects
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::projects'
-  requirements: &app_access
-    _user_is_logged_in: 'TRUE'
+    _title: 'Projects'
+  requirements:
+    _permission: 'access sitehealth+administer sitehealth projects'
   options: &app_options
     _sitehealth_ui_app: TRUE
 
-# {project} is a plain slug for now. The overview is an alias of the dashboard.
+# The overview is an alias of the dashboard, not a redirect.
 sitehealth_ui.project:
   path: '/projects/{project}'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::dashboard'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: dashboard
+  requirements: &project_access
+    _entity_access: 'project.view'
+  options: &project_options
+    _sitehealth_ui_app: TRUE
+    parameters:
+      project:
+        type: 'entity:sitehealth_project'
 
 sitehealth_ui.dashboard:
   path: '/projects/{project}/dashboard'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::dashboard'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: dashboard
+  requirements: *project_access
+  options: *project_options
 
 sitehealth_ui.pages:
   path: '/projects/{project}/pages'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::pages'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: pages
+  requirements: *project_access
+  options: *project_options
 
 sitehealth_ui.accessibility:
   path: '/projects/{project}/accessibility'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::accessibility'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: accessibility
+  requirements: *project_access
+  options: *project_options
 
 sitehealth_ui.links:
   path: '/projects/{project}/links'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::links'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: links
+  requirements: *project_access
+  options: *project_options
 
 sitehealth_ui.scans:
   path: '/projects/{project}/scans'
   defaults:
     _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::scans'
-  requirements: *app_access
-  options: *app_options
-
-sitehealth_ui.settings:
-  path: '/projects/{project}/settings'
-  defaults:
-    _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::settings'
-  requirements: *app_access
-  options: *app_options
+    _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
+    section: scans
+  requirements: *project_access
+  options: *project_options

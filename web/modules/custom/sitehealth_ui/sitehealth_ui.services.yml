@@ -4,7 +4,7 @@ services:
 
   Drupal\sitehealth_ui\Project\ProjectProviderInterface: '@sitehealth_ui.project_provider'
   sitehealth_ui.project_provider:
-    class: Drupal\sitehealth_ui\Project\DemoProjectProvider
+    class: Drupal\sitehealth_ui\Project\EntityProjectProvider
 
   sitehealth_ui.menu_builder:
     class: Drupal\sitehealth_ui\Navigation\MenuBuilder
@@ -17,5 +17,17 @@ services:
 
   sitehealth_ui.front_page_redirect:
     class: Drupal\sitehealth_ui\EventSubscriber\FrontPageRedirectSubscriber
+    tags:
+      - {name: event_subscriber}
+
+  sitehealth_ui.route_subscriber:
+    class: Drupal\sitehealth_ui\Routing\RouteSubscriber
+    tags:
+      - {name: event_subscriber}
+
+  # After core's RedirectResponseSubscriber (priority 0): sees the final target.
+  sitehealth_ui.htmx_redirect:
+    class: Drupal\sitehealth_ui\EventSubscriber\HtmxRedirectSubscriber
+    arguments: ['@router.no_access_checks', '@router.admin_context']
     tags:
       - {name: event_subscriber}

@@ -11,6 +11,7 @@ use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\EntityChangedInterface;
 use Drupal\Core\Entity\EntityChangedTrait;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Entity\Routing\DefaultHtmlRouteProvider;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -47,6 +48,21 @@ use Drupal\user\EntityOwnerTrait;
       'edit' => ContentEntityForm::class,
       'delete' => ContentEntityDeleteForm::class,
     ],
+    // Generates the add, edit and delete routes from the link templates below.
+    // Not the admin provider: the screens are app pages, not /admin routes.
+    'route_provider' => [
+      'html' => DefaultHtmlRouteProvider::class,
+    ],
+  ],
+  links: [
+    'add-form' => '/projects/add',
+    'edit-form' => '/projects/{sitehealth_project}/settings',
+    'delete-form' => '/projects/{sitehealth_project}/delete',
+    // Its route is not generated (no list builder): sitehealth_ui provides the
+    // list page as entity.sitehealth_project.collection. There is no
+    // canonical template on purpose: the project dashboard is a sitehealth_ui
+    // route that takes the project as {project}.
+    'collection' => '/projects',
   ],
   admin_permission: ProjectAccessControlHandler::ADMIN_PERMISSION,
   base_table: 'sitehealth_project',

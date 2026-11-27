@@ -12,6 +12,7 @@ type HtmxEventDetail = Record<string, any>
 interface HtmxGlobal {
   config: Record<string, unknown>
   trigger: (element: Element, event: string) => void
+  ajax: (verb: string, path: string, context: Record<string, unknown>) => Promise<void>
 }
 
 interface DrupalGlobal {
@@ -97,7 +98,9 @@ const NO_BOOST_PATH
  * Whether an element of the shell must keep its normal browser behavior.
  *
  * - Forms: htmx would boost every form, POST included. Forms keep their normal
- *   submit for now (forms with their own hx-* attributes are left alone).
+ *   submit (admin forms, forms with files or Ajax), except those that opted in
+ *   with their own hx-* attributes: sitehealth_ui's FormHooks sets `hx-post`
+ *   on the forms of app routes, and those are left alone here.
  * - Links that Drupal's ajax.js handles (`use-ajax`: dialogs, ajax links):
  *   a boosted listener would run next to ajax.js and navigate as well.
  * - Links with a target other than _self, downloads, external links, logout,
@@ -182,6 +185,13 @@ document.addEventListener('htmx:beforeSwap', (event) => {
   const detail = detailOf(event)
   if (!isMain(detail.target) || typeof detail.serverResponse !== 'string') {
     return
+  }
+  // A form post that ends in 403/404/500: htmx swaps no error response, and
+  // there is no link to hand to the browser (a POST cannot be repeated by a
+  // reload). Show Drupal's error page in #main instead.
+  if (detail.requestConfig?.verb === 'post' && detail.xhr?.status >= 400) {
+    detail.shouldSwap = true
+    detail.isError = false
   }
   if (/<main\b[^>]*\sid="main"/.test(detail.serverResponse)) {
     if (!detail.serverResponse.includes('id="app-shell"')) {
@@ -341,13 +351,45 @@ document.addEventListener('htmx:afterSettle', (event) => {
     document.title += suffix
   }
 
-  // Focus the new heading so assistive technology announces the page.
+  // A form that came back with validation errors: focus the first invalid
+  // field (Drupal marks them aria-invalid and with the class `error`).
+  // Otherwise focus the new heading so assistive technology announces the page.
+  const invalid = document.querySelector<HTMLElement>(
+    '#main [aria-invalid="true"], #main input.error, #main select.error, #main textarea.error',
+  )
+  if (invalid) {
+    invalid.focus()
+    return
+  }
   const heading = document.querySelector<HTMLElement>('#main h1')
   const focusTarget = heading ?? main()
   if (focusTarget) {
     focusTarget.setAttribute('tabindex', '-1')
     focusTarget.focus({ preventScroll: true })
   }
+})
+
+/**
+ * The sidebar island is outside #main and not re-rendered by navigation, so
+ * its project switcher and project navigation are stale after a project was
+ * created, renamed or deleted. The response of that form post carries the
+ * `HX-Trigger` event below (HtmxRedirectSubscriber); once the new page is in
+ * #main, the sidebar panel is fetched from a full page response and swapped.
+ */
+let refreshSidebar = false
+document.addEventListener('sitehealth:projects-changed', () => {
+  refreshSidebar = true
+})
+document.addEventListener('htmx:afterSettle', (event) => {
+  if (!refreshSidebar || !isMain(event.target) || !window.htmx) {
+    return
+  }
+  refreshSidebar = false
+  void window.htmx.ajax('GET', window.location.href, {
+    target: '#app-sidebar-panel',
+    select: '#app-sidebar-panel',
+    swap: 'outerHTML',
+  })
 })
 
 // A restored page needs its Drupal behaviors like any swapped content.

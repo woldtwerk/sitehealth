@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\sitehealth_ui\Navigation;
 
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\AdminContext;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
@@ -13,6 +15,7 @@ use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\sdc_islands\Ssr\DataFetcher;
+use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 
@@ -54,6 +57,7 @@ final class ShellBuilder implements TrustedCallbackInterface {
     private readonly ProjectProviderInterface $projects,
     private readonly AdminContext $adminContext,
     private readonly DataFetcher $dataFetcher,
+    private readonly EntityTypeManagerInterface $entityTypeManager,
   ) {}
 
   /**
@@ -93,7 +97,11 @@ final class ShellBuilder implements TrustedCallbackInterface {
       $groups[] = ['id' => 'main', 'label' => '', 'projectScoped' => FALSE, 'items' => $main];
     }
 
-    $projectsUrl = Url::fromRoute('sitehealth_ui.projects')->toString();
+    $projectsUrl = Url::fromRoute('entity.sitehealth_project.collection')->toString();
+    // Offered by the project switcher when there is no project yet.
+    $createAccess = $this->entityTypeManager->getAccessControlHandler('sitehealth_project')->createAccess(NULL, NULL, [], TRUE);
+    assert($createAccess instanceof AccessResultInterface);
+    $cacheability->addCacheableDependency($createAccess);
     $siteConfig = $this->configFactory->get('system.site');
     $cacheability = $cacheability
       ->merge(CacheableMetadata::createFromObject($this->projects->getCacheability()))
@@ -110,10 +118,18 @@ final class ShellBuilder implements TrustedCallbackInterface {
         'currentPath' => $path,
         'homeUrl' => $projectsUrl,
         'projectsBase' => $projectsUrl,
+        // The "slug" in the URL is the project's entity ID.
         'projects' => array_map(
-          static fn ($project): array => ['slug' => $project->slug, 'name' => $project->name],
+          static fn (Project $project): array => [
+            'slug' => (string) $project->id(),
+            'name' => (string) $project->label(),
+          ],
           $this->projects->getProjects(),
         ),
+        // Left out without access: a NULL would not validate as a string.
+        ...($createAccess->isAllowed()
+          ? ['addProjectUrl' => Url::fromRoute('entity.sitehealth_project.add_form')->toString()]
+          : []),
         'groups' => $groups,
         'user' => [
           'name' => $this->currentUser->getDisplayName(),
@@ -210,6 +226,8 @@ final class ShellBuilder implements TrustedCallbackInterface {
       'switchProject' => (string) $this->t('Switch project'),
       'selectProject' => (string) $this->t('Select project'),
       'allProjects' => (string) $this->t('All projects'),
+      'noProjects' => (string) $this->t('No projects'),
+      'addProject' => (string) $this->t('Add project'),
       'userMenu' => (string) $this->t('User menu'),
       'darkMode' => (string) $this->t('Dark mode'),
       'close' => (string) $this->t('Close'),

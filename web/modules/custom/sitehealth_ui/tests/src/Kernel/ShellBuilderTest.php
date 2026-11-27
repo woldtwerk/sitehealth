@@ -8,10 +8,12 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\sdc_islands\Ssr\DataFetcher;
+use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_ui\Navigation\MenuBuilder;
 use Drupal\sitehealth_ui\Navigation\ShellBuilder;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
 use Drupal\Tests\user\Traits\UserCreationTrait;
+use Drupal\user\Entity\User;
 use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Session\Session;
@@ -29,7 +31,7 @@ class ShellBuilderTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['system', 'user', 'sitehealth_ui'];
+  protected static $modules = ['system', 'user', 'field', 'options', 'sitehealth_core', 'sitehealth_ui'];
 
   /**
    * {@inheritdoc}
@@ -44,6 +46,10 @@ class ShellBuilderTest extends KernelTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+    $this->installEntitySchema('user');
+    $this->installEntitySchema('sitehealth_project');
+    // Takes uid 1, which bypasses every access check.
+    User::create(['name' => 'root', 'status' => 1])->save();
     $this->installConfig(['system', 'sitehealth_ui']);
     $this->container->get('router.builder')->rebuild();
     $this->container->get('plugin.manager.menu.link')->rebuild();
@@ -52,14 +58,14 @@ class ShellBuilderTest extends KernelTestBase {
   /**
    * Pushes a request for a route, optionally with the admin menu header.
    */
-  private function request(string $route, bool $header = FALSE, ?string $project = NULL): void {
+  private function request(string $route, bool $header = FALSE, int|string|null $project = NULL): void {
     $request = Request::create('/');
     $request->setSession(new Session(new MockArraySessionStorage()));
     $request->attributes->set(RouteObjectInterface::ROUTE_NAME, $route);
     $routeObject = $this->container->get('router.route_provider')->getRouteByName($route);
     $request->attributes->set(RouteObjectInterface::ROUTE_OBJECT, $routeObject);
     if ($project !== NULL) {
-      $request->attributes->set('_raw_variables', new InputBag(['project' => $project]));
+      $request->attributes->set('_raw_variables', new InputBag(['project' => (string) $project]));
     }
     if ($header) {
       $request->headers->set(ShellBuilder::ADMIN_MENU_HEADER, '1');
@@ -83,6 +89,7 @@ class ShellBuilderTest extends KernelTestBase {
       $this->container->get(ProjectProviderInterface::class),
       $this->container->get('router.admin_context'),
       $fetcher,
+      $this->container->get('entity_type.manager'),
     );
   }
 
@@ -93,7 +100,7 @@ class ShellBuilderTest extends KernelTestBase {
     $this->setUpCurrentUser([], ['access administration pages', 'administer site configuration']);
 
     // Not an admin route.
-    $this->request('sitehealth_ui.projects');
+    $this->request('entity.sitehealth_project.collection');
     $this->assertSame([], $this->builder()->adminMenu());
     $this->container->get('request_stack')->pop();
 
@@ -113,16 +120,40 @@ class ShellBuilderTest extends KernelTestBase {
   }
 
   /**
+   * Creates a project with the members.
+   *
+   * @param array<int|string|null> $members
+   *   The member user IDs.
+   */
+  private function createProject(string $name, array $members = []): Project {
+    $project = Project::create(['name' => $name, 'base_url' => 'https://www.example.com', 'members' => $members]);
+    $project->save();
+    return $project;
+  }
+
+  /**
+   * The sidebar props of the current user.
+   *
+   * @return array<string, mixed>
+   *   The component props.
+   */
+  private function sidebarProps(): array {
+    $props = $this->builder()->sidebar()['#props'];
+    $this->assertIsArray($props);
+    return array_combine(array_map(strval(...), array_keys($props)), $props);
+  }
+
+  /**
    * The sidebar: groups from the menus, the user menu from the account menu.
    */
   public function testSidebar(): void {
-    $this->setUpCurrentUser();
-    $this->request('sitehealth_ui.settings', FALSE, 'demo');
+    $user = $this->setUpCurrentUser([], ['access sitehealth']);
+    $project = $this->createProject('Alpha', [$user->id()]);
+    $this->request('sitehealth_ui.pages', FALSE, $project->id());
     $sidebar = $this->builder()->sidebar();
 
     $this->assertSame('sitehealth:app-sidebar', $sidebar['#component']);
-    $props = $sidebar['#props'];
-    $this->assertIsArray($props);
+    $props = $this->sidebarProps();
     $groups = $props['groups'];
     $this->assertIsArray($groups);
     $this->assertSame(['project', 'main'], array_column($groups, 'id'));
@@ -133,12 +164,56 @@ class ShellBuilderTest extends KernelTestBase {
     $this->assertSame(['user.page', 'user.logout'], array_column($user['items'], 'id'));
     $this->assertIsArray($props['labels']);
     $this->assertArrayNotHasKey('logOut', $props['labels']);
+    // A member may not create projects: no "Add project" (not even NULL).
+    $this->assertArrayNotHasKey('addProjectUrl', $props);
 
     $cache = $sidebar['#cache'];
     $this->assertIsArray($cache);
     $this->assertIsArray($cache['contexts']);
     $this->assertContains('user', $cache['contexts']);
     $this->assertContains('route', $cache['contexts']);
+    $this->assertIsArray($cache['tags']);
+    $this->assertContains('sitehealth_project_list', $cache['tags']);
+    $this->assertContains($project->getCacheTags()[0], $cache['tags']);
+  }
+
+  /**
+   * The switcher lists the projects the user may view, sorted by name.
+   */
+  public function testSwitcherShowsOnlyOwnProjects(): void {
+    $a = $this->createUser(['access sitehealth']);
+    $b = $this->createUser(['access sitehealth']);
+    $alpha = $this->createProject('alpha', [$a->id()]);
+    $beta = $this->createProject('Beta', [$b->id()]);
+    $both = $this->createProject('Both', [$a->id(), $b->id()]);
+
+    $this->request('entity.sitehealth_project.collection');
+    $this->container->get('current_user')->setAccount($a);
+    $this->assertSame(
+      [['slug' => (string) $alpha->id(), 'name' => 'alpha'], ['slug' => (string) $both->id(), 'name' => 'Both']],
+      $this->sidebarProps()['projects'],
+    );
+    $this->assertNotContains((string) $beta->id(), array_column($this->sidebarProps()['projects'], 'slug'));
+  }
+
+  /**
+   * Nothing to switch to: administrators are offered "Add project".
+   */
+  public function testEmptySwitcher(): void {
+    $this->request('entity.sitehealth_project.collection');
+
+    $this->setUpCurrentUser([], ['access sitehealth']);
+    $props = $this->sidebarProps();
+    $this->assertSame([], $props['projects']);
+    $this->assertArrayNotHasKey('addProjectUrl', $props);
+    $this->assertIsArray($props['labels']);
+    $this->assertSame('No projects', $props['labels']['noProjects']);
+
+    $admin = $this->createUser(['administer sitehealth projects']);
+    $this->container->get('current_user')->setAccount($admin);
+    $props = $this->builder()->sidebar()['#props'];
+    $this->assertIsArray($props);
+    $this->assertSame('/projects/add', $props['addProjectUrl']);
   }
 
 }

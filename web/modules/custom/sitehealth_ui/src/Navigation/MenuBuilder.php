@@ -19,8 +19,8 @@ use Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink;
  *
  * The menu is loaded with menu.link_tree and filtered by its access
  * manipulator, so a link the user may not follow is not in the result. The
- * hrefs of links with a {project} parameter carry ProjectMenuLink::PLACEHOLDER
- * instead of the slug: the sidebar island is outside #main, it survives htmx
+ * hrefs of project links carry ProjectMenuLink::PLACEHOLDER instead of the
+ * project ID: the sidebar island is outside #main, it survives htmx
  * navigation and swaps the slug on the client when the project changes.
  * Active state is computed there as well, for the same reason (core's active
  * trail does not match these links either: their stored route parameters are
@@ -90,8 +90,8 @@ class MenuBuilder {
   private function item(MenuLinkInterface $link): array {
     $routeName = $link->getRouteName();
     $parameters = $link->getRouteParameters();
-    if (isset($parameters['project'])) {
-      $parameters['project'] = ProjectMenuLink::PLACEHOLDER;
+    if ($link instanceof ProjectMenuLink) {
+      $parameters[$link->getProjectParameter()] = ProjectMenuLink::PLACEHOLDER;
     }
     $route = $this->routeProvider->getRouteByName($routeName);
     // A route with a CSRF token (log out) cannot go into a markup that is

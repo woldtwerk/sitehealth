@@ -5,6 +5,7 @@ import {
   CircleIcon,
   GlobeIcon,
   MoonIcon,
+  PlusIcon,
 } from 'lucide-react'
 import {
 
@@ -63,6 +64,8 @@ interface Props {
   homeUrl?: string
   projectsBase?: string
   projects?: { slug: string, name: string }[]
+  /** Set for users who may create projects: shown when there are none. */
+  addProjectUrl?: string
   groups?: NavGroup[]
   user?: { name: string, items: NavItem[] }
   labels: Record<
@@ -73,6 +76,8 @@ interface Props {
     | 'switchProject'
     | 'selectProject'
     | 'allProjects'
+    | 'noProjects'
+    | 'addProject'
     | 'userMenu'
     | 'darkMode'
     | 'close',
@@ -165,6 +170,7 @@ export default function AppSidebar({
   homeUrl = '/',
   projectsBase = '/projects',
   projects = [],
+  addProjectUrl,
   groups = [],
   user,
   labels,
@@ -212,6 +218,7 @@ export default function AppSidebar({
               project={project}
               pathname={pathname}
               base={projectsBase}
+              addProjectUrl={addProjectUrl}
             />
           </SidebarMenuItem>
         </SidebarMenu>
@@ -297,12 +304,14 @@ function ProjectSwitcher({
   project,
   pathname,
   base,
+  addProjectUrl,
 }: {
   labels: Props['labels']
   projects: NonNullable<Props['projects']>
   project: { slug: string, name: string } | undefined
   pathname: string
   base: string
+  addProjectUrl?: string
 }) {
   // "/projects/demo/pages" -> "/pages"; outside a project (or on the
   // overview) open the dashboard.
@@ -329,6 +338,16 @@ function ProjectSwitcher({
         <DropdownMenuLabel className="text-xs text-muted-foreground">
           {labels.projects}
         </DropdownMenuLabel>
+        {projects.length === 0 && (addProjectUrl
+          ? (
+              <DropdownMenuItem asChild>
+                <NavLink {...linkProps} href={addProjectUrl}>
+                  <PlusIcon aria-hidden="true" />
+                  {labels.addProject}
+                </NavLink>
+              </DropdownMenuItem>
+            )
+          : <DropdownMenuItem disabled>{labels.noProjects}</DropdownMenuItem>)}
         {projects.map(candidate => (
           <DropdownMenuItem key={candidate.slug} asChild>
             <NavLink
