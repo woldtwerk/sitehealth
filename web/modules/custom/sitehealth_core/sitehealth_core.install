@@ -1,0 +1,265 @@
+<?php
+
+/**
+ * @file
+ * Install functions for the sitehealth_core module.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_schema().
+ *
+ * No table has a foreign key (the Schema API has none); the rows of a deleted
+ * project or scan run are removed by Drupal\sitehealth_core\Hook\CleanupHooks.
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+function sitehealth_core_schema(): array {
+  $schema['sitehealth_page'] = [
+    'description' => 'A URL of a project found by scans; kept inactive, with its history, once a scan no longer finds it.',
+    'fields' => [
+      'id' => _sitehealth_core_column('serial', 'The page ID.'),
+      'project_id' => _sitehealth_core_column('int', 'The sitehealth_project ID.'),
+      'url' => _sitehealth_core_column('varchar', 'The absolute URL.', ['length' => 2048]),
+      'url_hash' => _sitehealth_core_column(
+        'char',
+        'SHA-256 (hex) of the URL; the URL itself is too long to be a key.',
+        ['length' => 64],
+      ),
+      'path' => _sitehealth_core_column(
+        'varchar',
+        'The path and query of the URL, for filtering by page group.',
+        ['length' => 2048, 'default' => ''],
+      ),
+      'active' => _sitehealth_core_column(
+        'int',
+        '1 while the latest scan finds the page.',
+        ['size' => 'tiny', 'default' => 1],
+      ),
+      'first_seen' => _sitehealth_core_column(
+        'int',
+        'When a scan first found the page.',
+        ['default' => 0],
+      ),
+      'last_seen' => _sitehealth_core_column(
+        'int',
+        'When a scan last found the page.',
+        ['default' => 0],
+      ),
+    ],
+    'primary key' => ['id'],
+    'unique keys' => [
+      'project_url' => ['project_id', 'url_hash'],
+    ],
+    'indexes' => [
+      // Page lists of a project: active pages, and prefix search by path.
+      'project_active' => ['project_id', 'active'],
+      'project_path' => ['project_id', ['path', 191]],
+    ],
+  ];
+
+  $schema['sitehealth_page_result'] = [
+    'description' => 'The result of auditing one page in one scan run for one form factor.',
+    'fields' => [
+      'id' => _sitehealth_core_column('serial', 'The result ID.'),
+      'page_id' => _sitehealth_core_column('int', 'The sitehealth_page ID.'),
+      'scan_run_id' => _sitehealth_core_column('int', 'The sitehealth_scan_run ID.'),
+      'status' => _sitehealth_core_column('varchar', 'ok or failed.', ['length' => 16]),
+      'error_reason' => _sitehealth_core_column(
+        'varchar',
+        'Why the audit failed.',
+        ['length' => 255, 'not null' => FALSE],
+      ),
+      'score_performance' => _sitehealth_core_column(
+        'numeric',
+        'Lighthouse performance score, 0 to 100.',
+        _sitehealth_core_score(),
+      ),
+      'score_accessibility' => _sitehealth_core_column(
+        'numeric',
+        'Lighthouse accessibility score, 0 to 100.',
+        _sitehealth_core_score(),
+      ),
+      'score_best_practices' => _sitehealth_core_column(
+        'numeric',
+        'Lighthouse best practices score, 0 to 100.',
+        _sitehealth_core_score(),
+      ),
+      'score_seo' => _sitehealth_core_column(
+        'numeric',
+        'Lighthouse SEO score, 0 to 100.',
+        _sitehealth_core_score(),
+      ),
+      'form_factor' => _sitehealth_core_column(
+        'varchar',
+        'mobile or desktop.',
+        ['length' => 16, 'default' => 'mobile'],
+      ),
+      'axe_violations' => _sitehealth_core_column(
+        'int',
+        'Number of axe violations.',
+        ['default' => 0],
+      ),
+      'axe_incomplete' => _sitehealth_core_column(
+        'int',
+        'Number of axe checks that need a manual review.',
+        ['default' => 0],
+      ),
+      'report_uri' => _sitehealth_core_column(
+        'varchar',
+        'URI of the raw report under private://.',
+        ['length' => 255, 'not null' => FALSE],
+      ),
+      'created' => _sitehealth_core_column('int', 'When the result was stored.', ['default' => 0]),
+    ],
+    'primary key' => ['id'],
+    'unique keys' => [
+      // Also serves the history of one page (page, then scan run).
+      'page_scan_form_factor' => ['page_id', 'scan_run_id', 'form_factor'],
+    ],
+    'indexes' => [
+      // The pages of one scan run, per form factor.
+      'scan_run_form_factor' => ['scan_run_id', 'form_factor'],
+      // Retention deletes by age.
+      'created' => ['created'],
+    ],
+  ];
+
+  $schema['sitehealth_issue'] = [
+    'description' => 'An accessibility or best practice issue on a page; one row, updated by every scan that sees it again.',
+    'fields' => [
+      'id' => _sitehealth_core_column('serial', 'The issue ID.'),
+      'project_id' => _sitehealth_core_column('int', 'The sitehealth_project ID.'),
+      'page_id' => _sitehealth_core_column('int', 'The sitehealth_page ID.'),
+      'hash' => _sitehealth_core_column(
+        'char',
+        'SHA-256 (hex) of project, page, rule and selector; the identity of the issue.',
+        ['length' => 64],
+      ),
+      'source' => _sitehealth_core_column('varchar', 'axe or lighthouse.', ['length' => 16]),
+      'rule_id' => _sitehealth_core_column('varchar', 'The rule or audit ID.', ['length' => 128]),
+      'impact' => _sitehealth_core_column(
+        'varchar',
+        'The severity, for axe minor, moderate, serious or critical.',
+        ['length' => 16, 'not null' => FALSE],
+      ),
+      'selector' => _sitehealth_core_column(
+        'text',
+        'CSS selector of the affected element.',
+        ['size' => 'normal', 'not null' => FALSE],
+      ),
+      'summary' => _sitehealth_core_column(
+        'text',
+        'What is wrong and how to fix it.',
+        ['size' => 'normal', 'not null' => FALSE],
+      ),
+      'help_url' => _sitehealth_core_column(
+        'varchar',
+        'Documentation of the rule.',
+        ['length' => 512, 'not null' => FALSE],
+      ),
+      'status' => _sitehealth_core_column(
+        'varchar',
+        'open, fixed or gone (its page is gone).',
+        ['length' => 16, 'default' => 'open'],
+      ),
+      'first_seen_scan' => _sitehealth_core_column(
+        'int',
+        'The scan run that first found the issue.',
+      ),
+      'last_seen_scan' => _sitehealth_core_column(
+        'int',
+        'The latest scan run that found the issue.',
+      ),
+      'fixed_scan' => _sitehealth_core_column(
+        'int',
+        'The scan run that no longer found it.',
+        ['not null' => FALSE],
+      ),
+    ],
+    'primary key' => ['id'],
+    'unique keys' => [
+      'hash' => ['hash'],
+    ],
+    'indexes' => [
+      // The issue list filtered by status, or by rule.
+      'project_status' => ['project_id', 'status'],
+      'project_rule' => ['project_id', 'rule_id'],
+      // The issues of a page.
+      'page_id' => ['page_id'],
+    ],
+  ];
+
+  $schema['sitehealth_link'] = [
+    'description' => 'A link a scan run found on a page, with the status of its target.',
+    'fields' => [
+      'id' => _sitehealth_core_column('serial', 'The link ID.'),
+      'project_id' => _sitehealth_core_column('int', 'The sitehealth_project ID.'),
+      'scan_run_id' => _sitehealth_core_column('int', 'The sitehealth_scan_run ID.'),
+      'source_page_id' => _sitehealth_core_column('int', 'The sitehealth_page ID the link is on.'),
+      'target_url' => _sitehealth_core_column(
+        'varchar',
+        'The URL the link points to.',
+        ['length' => 2048],
+      ),
+      'target_url_hash' => _sitehealth_core_column(
+        'char',
+        'SHA-256 (hex) of the target URL.',
+        ['length' => 64],
+      ),
+      'http_status' => _sitehealth_core_column(
+        'int',
+        'The HTTP status; empty when there was no response.',
+        ['size' => 'small', 'not null' => FALSE],
+      ),
+      'error' => _sitehealth_core_column(
+        'varchar',
+        'The error when there was no response.',
+        ['length' => 255, 'default' => ''],
+      ),
+      'created' => _sitehealth_core_column('int', 'When the link was checked.', ['default' => 0]),
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      // The broken links of a scan run.
+      'scan_run_status' => ['scan_run_id', 'http_status'],
+      // The broken links of a page; and the delete of a project.
+      'source_page_id' => ['source_page_id'],
+      'project_id' => ['project_id'],
+    ],
+  ];
+
+  return $schema;
+}
+
+/**
+ * Builds a column definition: not null and, for integers, unsigned.
+ *
+ * @param string $type
+ *   The Schema API type.
+ * @param string $description
+ *   What the column holds.
+ * @param array<string, mixed> $overrides
+ *   Schema API column properties that replace the defaults.
+ *
+ * @return array<string, mixed>
+ *   The column definition.
+ */
+function _sitehealth_core_column(string $type, string $description, array $overrides = []): array {
+  $column = ['type' => $type, 'not null' => TRUE, 'description' => $description];
+  if ($type === 'int' || $type === 'serial') {
+    $column['unsigned'] = TRUE;
+  }
+  return $overrides + $column;
+}
+
+/**
+ * Returns the properties of a nullable score column: 0 to 100, two decimals.
+ *
+ * @return array<string, mixed>
+ *   The column properties.
+ */
+function _sitehealth_core_score(): array {
+  return ['precision' => 5, 'scale' => 2, 'not null' => FALSE];
+}

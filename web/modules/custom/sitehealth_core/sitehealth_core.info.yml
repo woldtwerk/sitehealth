@@ -1,0 +1,9 @@
+name: Sitehealth core
+type: module
+description: 'Scan projects for Lighthouse and axe results and broken links: Project and ScanRun entities, the scan result tables and who may see and start scans.'
+package: Custom
+core_version_requirement: ^11.3
+'interface translation project': sitehealth_core
+'interface translation server pattern': modules/custom/sitehealth_core/translations/%language.po
+dependencies:
+  - drupal:user

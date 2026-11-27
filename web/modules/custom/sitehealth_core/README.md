@@ -1,0 +1,58 @@
+# Sitehealth core
+
+Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan_run` content entities, the four scan result tables) and who may see and start scans. It has no routes, UI or worker API; those belong to later modules or steps and build on this one. The module is not named `sitehealth` because the app theme has that machine name, and Drupal refuses a module and a theme with the same name.
+
+## Functionality
+
+- `Project`: name, base URL, members, page limit, include/exclude patterns, schedule, desktop audit, owner. Base fields only, no bundles, no revisions, no Field UI.
+- `ScanRun`: project, status, trigger, timestamps, the four mean scores, page and issue counters, error.
+- Tables `sitehealth_page`, `sitehealth_page_result`, `sitehealth_issue`, `sitehealth_link` in `hook_schema()`.
+- Permissions, access handlers and `ProjectAccess` for listings.
+- Cleanup of everything that hangs off a deleted project or scan run.
+
+## Access
+
+| Permission                       | Allows                                                       |
+| -------------------------------- | ------------------------------------------------------------ |
+| `access sitehealth`              | View the projects you are a member of, start/cancel scans.   |
+| `administer sitehealth projects` | Everything on every project, incl. members. Restricted.     |
+
+`ProjectAccessControlHandler`: `view` and `scan` are allowed for an administrator, or for a member who also has `access sitehealth`; `update`, `delete` and create are for administrators only. Being a member without the permission grants nothing. `ScanRunAccessControlHandler` delegates `view` and `scan` to the project of the run; `update` and `delete` are administrator only; **create is always forbidden through the access API** and is done by code (storage `create()`), after the caller checked `scan` on the project.
+
+Cacheability: the membership verdict varies by `user` (membership is per user) and depends on the project entity (cache tag), the permission checks add `user.permissions`. A denied non-member keeps the `user` context so the denial is not reused for a member.
+
+Trap: `EntityAccessControlHandler` remembers results per request. Code that changes the members and checks access again in the same request needs `getAccessControlHandler(...)->resetCache()`; a normal request does not.
+
+### Listings: `ProjectAccess::accessibleProjectIds()`
+
+A service method rather than an entity query access alter. It is one entity query that joins the members field table, which core indexes by target ID, so it is a single indexed lookup. An alter would also filter every internal query (worker, scheduler, cleanup), each of which then needs an opt-out, and it hides the rule from the reader. The method applies the same rule as the handler's `view`; if one changes, change both (the access test compares them). Whoever caches a listing built from it must vary by the `user` and `user.permissions` contexts and tag it `sitehealth_project_list`. Its query runs with `accessCheck(FALSE)` on purpose: it is where access is decided.
+
+## Project fields
+
+- `base_url`: constraint `SitehealthHttpUrl` (`HttpUrlConstraintValidator::isHttpUrl()`): absolute `http`/`https` URL, ASCII host (punycode) or bracketed IPv6, no user name or password (it would end up in logs and reports), no fragment, no whitespace or control characters. It does not block private or loopback addresses; the worker, which makes all outbound requests, has to decide that.
+- `include_patterns` / `exclude_patterns`: plain text, one pattern per line. A pattern starts with `/` and is matched against the path and query of a URL on the base URL's host. Without wildcard it is a prefix (`/blog` matches `/blog` and `/blog/post`); `*` matches any characters including `/`, `?` exactly one. No regular expressions. Nothing validates the lines yet; the crawler must skip lines that do not start with `/`.
+- `page_limit`: 1 to 10000, default 500. `schedule`: `none`, `daily`, `weekly` (default), `monthly`.
+
+## Tables
+
+No table has a foreign key (the Schema API has none); `CleanupHooks` deletes the rows. URLs are keyed by their SHA-256 (`url_hash`, 64 hex characters), because a 2048 character URL is no usable index. Raw data columns are not indexed beyond what a query needs.
+
+| Table                   | Keys and why                                                                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sitehealth_page`       | Unique `(project_id, url_hash)` for upserts by URL. `(project_id, active)` for the page list. `(project_id, path(191))` for page group filtering by path prefix.                                      |
+| `sitehealth_page_result`| Unique `(page_id, scan_run_id, form_factor)`; its prefix also serves the history of one page. `(scan_run_id, form_factor)` for the pages of a run. `created` for the 12 month retention delete.    |
+| `sitehealth_issue`      | Unique `hash` (identity: project, page, rule, selector). `(project_id, status)` and `(project_id, rule_id)` for the issue filters, `page_id` for a page's issues.                                    |
+| `sitehealth_link`       | `(scan_run_id, http_status)` for the broken links of a run, `source_page_id` for a page, `project_id` for the project delete.                                                                        |
+| `sitehealth_scan_run`   | `(project, status, created)` (`ScanRunStorageSchema`): latest run, active run and history of one project. Core's own single-column indexes stay.                                                      |
+
+Scores are `numeric(5,2)` and nullable: a missing score is not 0. The scan run's scores are means over the successful pages and stay empty until the run completes. Decimals come back from the entity API as strings.
+
+## Cleanup (`Hook\CleanupHooks`)
+
+- Deleting a scan run deletes its `sitehealth_page_result` and `sitehealth_link` rows.
+- Deleting a project deletes its scan runs through the entity storage, 50 per chunk (so the run delete hook above applies and memory stays flat), then its page results (found through its pages), links, issues and pages with one `DELETE` per table. Issues and pages are not touched by a run delete: they belong to the project.
+- The project delete is not one transaction. If it stops half-way, deleting the project again is not possible (it is gone); the leftovers are rows that no query reaches. Retention (a later step) can sweep orphans.
+
+## Translations
+
+English literals in PHP, German in `translations/de.po` (informal *du*); core's own strings ("Created", "Changed") are left out. No msgid is also a config string. After editing: `ddev exec msgfmt --check -o /dev/null web/modules/custom/sitehealth_core/translations/de.po`.

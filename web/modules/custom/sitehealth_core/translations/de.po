@@ -1,0 +1,203 @@
+# German translation of sitehealth_core.
+#
+# Strings that Drupal core already translates ("Created", "Changed") are left
+# out, so importing this file does not override core's translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: sitehealth_core\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# sitehealth.info.yml
+msgid "Sitehealth core"
+msgstr "Sitehealth-Kern"
+
+msgid "Scan projects for Lighthouse and axe results and broken links: Project and ScanRun entities, the scan result tables and who may see and start scans."
+msgstr "Prüft Projekte auf Lighthouse- und axe-Ergebnisse sowie defekte Links: Project- und ScanRun-Entities, die Tabellen für Scan-Ergebnisse und wer Scans sehen und starten darf."
+
+# sitehealth.permissions.yml
+msgid "Access Sitehealth"
+msgstr "Auf Sitehealth zugreifen"
+
+msgid "View the Sitehealth projects you are a member of and start scans for them."
+msgstr "Die Sitehealth-Projekte ansehen, in denen du Mitglied bist, und Scans dafür starten."
+
+msgid "Administer Sitehealth projects"
+msgstr "Sitehealth-Projekte verwalten"
+
+msgid "Create, edit and delete all Sitehealth projects and manage their members."
+msgstr "Alle Sitehealth-Projekte anlegen, bearbeiten und löschen und deren Mitglieder verwalten."
+
+# src/Entity/Project.php, src/Entity/ScanRun.php: entity type
+msgid "Project"
+msgstr "Projekt"
+
+msgid "Projects"
+msgstr "Projekte"
+
+msgid "project"
+msgstr "Projekt"
+
+msgid "projects"
+msgstr "Projekte"
+
+msgid "@count project"
+msgid_plural "@count projects"
+msgstr[0] "@count Projekt"
+msgstr[1] "@count Projekte"
+
+msgid "Scan run"
+msgstr "Scan-Lauf"
+
+msgid "Scan runs"
+msgstr "Scan-Läufe"
+
+msgid "scan run"
+msgstr "Scan-Lauf"
+
+msgid "scan runs"
+msgstr "Scan-Läufe"
+
+msgid "@count scan run"
+msgid_plural "@count scan runs"
+msgstr[0] "@count Scan-Lauf"
+msgstr[1] "@count Scan-Läufe"
+
+# src/Entity/Project.php: fields
+msgid "Project name"
+msgstr "Projektname"
+
+msgid "Base URL"
+msgstr "Basis-URL"
+
+msgid "The address of the site to scan, for example https://www.example.com. Only http and https, no credentials."
+msgstr "Die Adresse der Website, die geprüft werden soll, zum Beispiel https://www.example.com. Nur http und https, keine Zugangsdaten."
+
+msgid "Members"
+msgstr "Mitglieder"
+
+msgid "Users who may see this project and start scans."
+msgstr "Personen, die dieses Projekt sehen und Scans starten dürfen."
+
+msgid "Page limit"
+msgstr "Seitenlimit"
+
+msgid "The most pages one scan visits."
+msgstr "Die maximale Anzahl Seiten, die ein Scan besucht."
+
+msgid "Include patterns"
+msgstr "Einschlussmuster"
+
+msgid "One path per line, for example /blog (start of the path); * stands for any text, ? for one character. Empty: all pages."
+msgstr "Ein Pfad pro Zeile, zum Beispiel /blog (Anfang des Pfads); * steht für beliebigen Text, ? für ein Zeichen. Leer: alle Seiten."
+
+msgid "Exclude patterns"
+msgstr "Ausschlussmuster"
+
+msgid "One path pattern per line, in the same format as the include patterns. Matching pages are not scanned."
+msgstr "Ein Pfadmuster pro Zeile, im gleichen Format wie die Einschlussmuster. Passende Seiten werden nicht geprüft."
+
+msgid "Schedule"
+msgstr "Zeitplan"
+
+msgid "How often a scan starts by itself."
+msgstr "Wie oft ein Scan von selbst startet."
+
+msgid "No schedule"
+msgstr "Kein Zeitplan"
+
+msgid "Daily"
+msgstr "Täglich"
+
+msgid "Weekly"
+msgstr "Wöchentlich"
+
+msgid "Monthly"
+msgstr "Monatlich"
+
+msgid "Desktop audit"
+msgstr "Desktop-Prüfung"
+
+msgid "Audit every page for desktop as well as for mobile."
+msgstr "Jede Seite zusätzlich zu mobil auch für Desktop prüfen."
+
+# src/Entity/ScanRun.php: fields
+msgid "Scan status"
+msgstr "Scan-Status"
+
+msgid "Queued"
+msgstr "In der Warteschlange"
+
+msgid "Running"
+msgstr "Läuft"
+
+msgid "Completed"
+msgstr "Abgeschlossen"
+
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgid "Cancelled"
+msgstr "Abgebrochen"
+
+msgid "Scan trigger"
+msgstr "Scan-Auslöser"
+
+msgid "Manual"
+msgstr "Manuell"
+
+msgid "Scheduled"
+msgstr "Zeitgesteuert"
+
+msgid "Triggered by"
+msgstr "Gestartet von"
+
+msgid "Started"
+msgstr "Gestartet"
+
+msgid "Finished"
+msgstr "Beendet"
+
+msgid "Performance score"
+msgstr "Performance-Wert"
+
+msgid "Accessibility score"
+msgstr "Barrierefreiheits-Wert"
+
+msgid "Best practices score"
+msgstr "Best-Practices-Wert"
+
+msgid "SEO score"
+msgstr "SEO-Wert"
+
+msgid "Pages total"
+msgstr "Seiten gesamt"
+
+msgid "Pages scanned successfully"
+msgstr "Erfolgreich geprüfte Seiten"
+
+msgid "Pages failed"
+msgstr "Fehlgeschlagene Seiten"
+
+msgid "Open issues"
+msgstr "Offene Probleme"
+
+msgid "New issues"
+msgstr "Neue Probleme"
+
+msgid "Fixed issues"
+msgstr "Behobene Probleme"
+
+msgid "Error message"
+msgstr "Fehlermeldung"
+
+# src/Plugin/Validation/Constraint/HttpUrlConstraint.php
+msgctxt "Validation"
+msgid "HTTP(S) URL"
+msgstr "HTTP(S)-URL"
+
+msgid "The URL %value must be an absolute http or https address without user name, password or fragment."
+msgstr "Die URL %value muss eine absolute http- oder https-Adresse ohne Benutzername, Passwort und Fragment sein."

@@ -1,0 +1,6 @@
+services:
+  _defaults:
+    autowire: true
+
+  # Which projects an account may see; for listings (see its README section).
+  Drupal\sitehealth_core\ProjectAccess: ~

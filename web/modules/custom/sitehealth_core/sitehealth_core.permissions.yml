@@ -1,0 +1,8 @@
+access sitehealth:
+  title: 'Access Sitehealth'
+  description: 'View the Sitehealth projects you are a member of and start scans for them.'
+
+administer sitehealth projects:
+  title: 'Administer Sitehealth projects'
+  description: 'Create, edit and delete all Sitehealth projects and manage their members.'
+  restrict access: true
