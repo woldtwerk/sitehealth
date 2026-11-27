@@ -164,7 +164,7 @@ The server (`ssr/server.mjs`) answers with a plain `fetch(Request): Response` ha
 
 ## 7. Before production
 
-- Run the sidecar as a supervised service. The page degrades gracefully when it is down: a circuit breaker shared across requests, a per-page SSR time budget and a 0.2 s connect timeout; the client-only fallback is cached for 60 s at most.
+- Run the sidecar as a supervised service. The page degrades gracefully when it is down: a circuit breaker shared across requests, a per-page SSR time budget and a 0.2 s connect timeout; the client-only fallback of a missing answer is cached for 60 s at most (a component's own error is cached like a render).
 - Purge old `public://sdc_islands/js/*` files and restart the sidecar on deploy, so its module cache does not grow.
 - Use CSP nonces for the inline import map.
 - Pre-compile on deploy, for example with a Drush command that renders all SDCs, so the first visitor doesn't pay for compiling.

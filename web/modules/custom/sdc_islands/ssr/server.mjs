@@ -105,8 +105,9 @@ async function handle(request) {
   }
   catch (error) {
     console.error(String(error?.message ?? error))
-    // 503/504 (pool.mjs): the sidecar could not render in time, which Drupal
-    // counts as a transport failure; 500: the component failed.
+    // 503/504 (pool.mjs, handler.mjs): the sidecar could not render in time
+    // or in this setup, which Drupal counts as a transport failure; 500: the
+    // component failed.
     return Response.json(
       { error: String(error?.message ?? error) },
       { status: error?.status ?? 500 },

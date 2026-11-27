@@ -24,12 +24,22 @@ function loadRenderer(payload) {
     // Before the import: the renderer's own imports of its ssrNative
     // packages resolve natively already.
     registerNativePackages(url)
-    pending = import(url).then((mod) => {
-      if (typeof mod.renderToStaticMarkup !== 'function') {
-        throw new TypeError(`Renderer "${payload.renderer}" exports no renderToStaticMarkup()`)
-      }
-      return mod
-    })
+    // A renderer that cannot be imported (e.g. a broken node_modules after a
+    // deploy) is the setup's fault, not the component's: 503, which Drupal
+    // does not cache as a failure of the component. A renderer that loads but
+    // exports no renderToStaticMarkup() stays a plain (permanent) error.
+    pending = import(url)
+      .catch((error) => {
+        throw Object.assign(error instanceof Error ? error : new Error(String(error)), {
+          status: 503,
+        })
+      })
+      .then((mod) => {
+        if (typeof mod.renderToStaticMarkup !== 'function') {
+          throw new TypeError(`Renderer "${payload.renderer}" exports no renderToStaticMarkup()`)
+        }
+        return mod
+      })
     // A failed import is not cached: the next request tries again.
     pending.catch(() => renderers.delete(url))
     renderers.set(url, pending)
@@ -39,6 +49,11 @@ function loadRenderer(payload) {
 
 /**
  * Renders one payload to HTML.
+ *
+ * Errors carry an HTTP-like "status" when they are not the component's
+ * fault: 503 for a renderer that cannot be loaded. Any other error is the
+ * component's own (500). The sidecar answers with it, the CLI reports it as
+ * transient.
  *
  * Exported because every transport uses it: the sidecar's workers
  * (worker.mjs) and entry scripts of other transports (the one-shot CLI of

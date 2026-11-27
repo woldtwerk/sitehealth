@@ -7,7 +7,9 @@
 // worker is terminated and replaced, and the request gets a timeout error.
 // Errors carry the HTTP status the sidecar answers with: 503 when the request
 // never got a thread (all busy or none ready) or its thread died, 504 when its
-// render ran out of time. A component's own error is not a pool error (500).
+// render ran out of time. An error a thread reports with a status (a renderer
+// that cannot be loaded, 503, see handler.mjs) keeps it. A component's own
+// error has none and is answered with 500.
 //
 // Workers are also recycled after a number of renders or an age. That bounds
 // the module cache (every edit of a component adds a content-hashed module
@@ -118,7 +120,7 @@ export class RenderPool {
         clearTimeout(job.timer)
         if (typeof message?.json === 'string')
           job.resolve(message.json)
-        else job.reject(new Error(message?.error ?? 'Render failed'))
+        else job.reject(poolError(message?.error ?? 'Render failed', message?.status))
       }
       this.#release(slot)
     })

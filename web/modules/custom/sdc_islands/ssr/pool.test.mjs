@@ -110,6 +110,15 @@ test('recycles after maxRenders without losing capacity or in-flight renders', a
   expect(workers).toHaveLength(4)
 })
 
+test('keeps the status a worker reports with its error', async () => {
+  const renders = pool()
+  const [a] = workers
+  a.ready()
+  const result = renders.run('1')
+  a.emit('message', { error: 'Cannot find package', status: 503 })
+  await expect(result).rejects.toMatchObject({ message: 'Cannot find package', status: 503 })
+})
+
 test('recycles after maxAge and retries a successor that fails to start', async () => {
   const renders = pool({ size: 1, maxAge: 10_000 })
   const [a] = workers

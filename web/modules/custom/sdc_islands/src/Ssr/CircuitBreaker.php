@@ -31,7 +31,8 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *   request tries again and re-arms the TTL first, so concurrent requests keep
  *   skipping while it probes. A failure keeps it open for another TTL.
  * - The first healthy answer closes it and invalidates SsrFallback::TAG once,
- *   so pages that were cached with the client-only fallback render again.
+ *   so pages that were cached with the client-only fallback render again (also
+ *   those the page cache keeps until SsrFallbackExpiry's Expires).
  *
  * The state lives in the key-value store, so it is shared by all PHP
  * processes and workers. It is read once per request and target and written

@@ -23,16 +23,19 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * Talks to the runtime's long-running daemon (ssr/server.mjs) over HTTP.
  *
  * Each runtime listens on its own endpoint (see the runtime plugins and
- * .ddev/config.sdc-islands-ssr.yaml). Any failure returns NULL, so callers
- * fall back to client-only rendering. A connection failure or timeout is
- * reported to the circuit breaker, which skips the sidecar for the rest of the
- * request and, after repeated failures, for a while across requests: a down
- * sidecar must not cost the timeout per island. The sidecar's own failure
- * answers count the same (see FAILURE_STATUSES): it could not render in time
- * (503, 504) or rejects Drupal's secret (403, a misconfiguration that stays
- * until it is fixed). Any other HTTP answer, also an error for one component
- * (500), means the transport is healthy: only that island renders
- * client-only.
+ * .ddev/config.sdc-islands-ssr.yaml). No answer returns NULL (a transient
+ * outage) and an answer without a result returns SsrResult::failure() (the
+ * component could not render); either way callers fall back to client-only
+ * rendering, but only NULL is retried soon (see SsrFallback). A connection
+ * failure or timeout is reported to the circuit breaker, which skips the
+ * sidecar for the rest of the request and, after repeated failures, for a
+ * while across requests: a down sidecar must not cost the timeout per island.
+ * The sidecar's own failure answers count the same (see FAILURE_STATUSES): it
+ * could not render in time or at all (503, 504) or rejects Drupal's secret
+ * (403, a misconfiguration that stays until it is fixed). Any other HTTP
+ * answer, also an error for one component (500), means the transport is
+ * healthy: only that island renders client-only, and it is a failure result,
+ * not NULL.
  *
  * The sidecar imports and runs the modules a request names, so it accepts
  * renders only with the shared secret it was started with
@@ -144,7 +147,7 @@ final class SidecarTransport extends SsrTransportBase {
           '@module' => \is_scalar($payload['module'] ?? NULL) ? (string) $payload['module'] : '?',
           '@error' => \is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : (string) $response->getStatusCode(),
         ]);
-        return NULL;
+        return SsrResult::failure(\is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : \sprintf('HTTP %d', $response->getStatusCode()));
       }
     }
     catch (\Throwable $e) {

@@ -126,12 +126,13 @@ services:
         '@?locale.plural.formula',
       ]
 
-  # Keeps pages with a render-cached SSR fallback out of the page cache.
-  sdc_islands.page_cache_deny_ssr_fallback:
-    class: Drupal\sdc_islands\PageCache\DenySsrFallback
+  # Lets pages with a transient SSR fallback expire from the page cache.
+  sdc_islands.ssr_fallback_expiry:
+    class: Drupal\sdc_islands\PageCache\SsrFallbackExpiry
+    arguments: ['@page_cache_kill_switch', '@datetime.time']
     public: false
     tags:
-      - { name: page_cache_response_policy }
+      - { name: event_subscriber }
 
   sdc_islands.ssr_data_fetcher:
     class: Drupal\sdc_islands\Ssr\DataFetcher

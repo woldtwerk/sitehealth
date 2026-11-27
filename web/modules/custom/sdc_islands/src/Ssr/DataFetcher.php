@@ -26,7 +26,16 @@ use Symfony\Component\Routing\Route;
  * access, menu access and query access apply exactly as for the same request
  * from the browser. The responses' cacheability (tags such as node:1, contexts
  * such as user.permissions) is bubbled into the island, so cached pages vary
- * correctly.
+ * correctly. Every response that is not JSON:API also varies by "user",
+ * because a custom prefix may build per-user output without declaring it; only
+ * core's menu linkset endpoint is exempt, as it declares the access
+ * cacheability of every link itself.
+ *
+ * A failed or server-error (5xx) prefetch is transient: the island is marked
+ * with SsrFallback::markTransient(), so what was rendered from it is cached
+ * only briefly. A failed prefetch is answered with a 500 entry, so later
+ * render rounds do not request it again. A response of unknown cacheability
+ * also gets the mark, because the page cache ignores max-age 0.
  *
  * Plain fetch() has no client library that could constrain it, so FetchPolicy
  * decides what may be prefetched: same-origin GET/HEAD below the configured
@@ -66,6 +75,11 @@ final class DataFetcher {
    * The route option that keeps a route out of SSR prefetching.
    */
   public const NO_SSR_FETCH_OPTION = '_sdc_islands_no_ssr_fetch';
+
+  /**
+   * The route of core's menu linkset endpoint (/system/menu/{menu}/linkset).
+   */
+  private const MENU_LINKSET_ROUTE = 'system.menu.linkset';
 
   /**
    * The request attribute that marks a sub-request made by this class.
@@ -117,9 +131,9 @@ final class DataFetcher {
    *   Collects the sub-responses' cacheability for the island.
    *
    * @return array<string, array{status: int, contentType: string, body: string}>
-   *   Responses keyed by the URL exactly as requested. Refused or failed
-   *   requests get a 403/text entry, so the next render round does not request
-   *   them again.
+   *   Responses keyed by the URL exactly as requested. Refused requests
+   *   get a 403 and failed ones a 500 text entry, so the next render round
+   *   does not request them again.
    */
   public function fetch(array $requests, RefinableCacheableDependencyInterface $cacheability): array {
     $current = $this->requestStack->getCurrentRequest();
@@ -205,22 +219,36 @@ final class DataFetcher {
       }
       catch (\Throwable $e) {
         $this->logger->error('SSR prefetch of @url failed: @message', ['@url' => $url, '@message' => $e->getMessage()]);
+        // Answer as a server error, so the next render round does not request
+        // the URL again, and keep what is rendered from it short-lived.
+        $responses[$url] = ['status' => 500, 'contentType' => 'text/plain', 'body' => ''];
+        SsrFallback::markTransient($cacheability);
         continue;
       }
       if ($response instanceof CacheableResponseInterface) {
         $cacheability->addCacheableDependency($response->getCacheableMetadata());
       }
       else {
-        // Unknown cacheability: never cache what was rendered from it.
+        // Unknown cacheability: never cache what was rendered from it. The
+        // page cache ignores max-age, so the tag lets SsrFallbackExpiry keep
+        // the page out of it.
         $cacheability->mergeCacheMaxAge(0);
+        SsrFallback::markTransient($cacheability);
       }
-      if (!$is_jsonapi) {
+      if ($response->getStatusCode() >= 500) {
+        // A server error is transient: do not cache the page for long.
+        SsrFallback::markTransient($cacheability);
+      }
+      if (!$is_jsonapi && $sub->attributes->get(RouteObjectInterface::ROUTE_NAME) !== self::MENU_LINKSET_ROUTE) {
         // Menus and other pages are built for the current user: which links
         // and entities are visible depends on the roles (and their
         // permissions), not just on the entity's own access metadata. Without
         // this context a menu rendered for an editor could be cached and
         // served to anonymous visitors. Anonymous users all have uid 0, so
-        // they still share one page-cache entry.
+        // they still share one page-cache entry. Core's menu linkset
+        // endpoint is exempt: it adds the access result cacheability of every
+        // link and of the menu, so the response already varies correctly and
+        // "user" would only render the menu once per logged-in user.
         $cacheability->addCacheContexts(['user']);
       }
       if ($response->getStatusCode() >= 400) {

@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url'
 // a time: the pool posts the next one only after this one answered.
 //
 // Messages: in, the request body (a JSON payload string); out,
-// { ready: true } once, then { json } or { error } per payload.
+// { ready: true } once, then { json } or { error, status? } per payload
+// (status: see pool.mjs).
 import { parentPort, workerData } from 'node:worker_threads'
 
 // Bun does not run --preload modules in workers, so the pool passes them on:
@@ -30,7 +31,10 @@ parentPort.on('message', async (body) => {
   }
   catch (error) {
     console.error(error)
-    parentPort.postMessage({ error: String(error?.message ?? error) })
+    parentPort.postMessage({
+      error: String(error?.message ?? error),
+      ...(error?.status ? { status: error.status } : {}),
+    })
   }
 })
 parentPort.postMessage({ ready: true })

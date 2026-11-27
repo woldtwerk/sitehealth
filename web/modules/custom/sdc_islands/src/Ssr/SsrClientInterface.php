@@ -19,8 +19,11 @@ interface SsrClientInterface {
    * @param array<string, mixed> $payload
    *   The payload, see SsrTransportInterface::render().
    *
-   * @return array{html: string, requests?: array<int, array{url: string, method: string, accept: string|null}>, fallback?: array<mixed>, head?: list<array{tag: string, attributes: array<string, string>, content: string}>}|null
-   *   NULL when SSR is unavailable or failed.
+   * @return array{html: string, requests?: array<int, array{url: string, method: string, accept: string|null}>, fallback?: array<mixed>, head?: list<array{tag: string, attributes: array<string, string>, content: string}>}|array{error: string}|null
+   *   A result with HTML; a SsrResult::failure() when the runtime answered but
+   *   the component could not render (it would again with the same payload);
+   *   NULL when there was no answer (transient: SSR is off, the runtime is
+   *   unreachable or too slow, the budget is spent, the breaker is open).
    *
    * @see \Drupal\sdc_islands\SsrTransport\SsrTransportInterface::render()
    */

@@ -14,9 +14,11 @@ use Drupal\sdc_islands\Plugin\SsrTransport\SidecarTransport;
 use Drupal\sdc_islands\Ssr\CircuitBreaker;
 use Drupal\sdc_islands\SsrRuntime\SsrRuntimeInterface;
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -77,12 +79,23 @@ final class SidecarTransportTest extends UnitTestCase {
         new Response(500, [], '{"error":"Component threw"}'),
         new Response($status, [], '{"error":"Sidecar failed"}'),
       ]);
-      $this->assertNull($transport->render(['module' => '/a.js'], $this->runtime()));
+      // A component error is an answer: a failure, not NULL.
+      $this->assertSame(['error' => 'Component threw'], $transport->render(['module' => '/a.js'], $this->runtime()));
       $this->assertNull($transport->render(['module' => '/a.js'], $this->runtime()));
       // The breaker now skips the sidecar for the rest of the request.
       $this->assertNull($transport->render(['module' => '/a.js'], $this->runtime()));
       $this->assertCount(2, $history, "HTTP $status opens the breaker, HTTP 500 does not.");
     }
+  }
+
+  /**
+   * A connection error is no answer (NULL, transient), unlike a 500.
+   */
+  public function testConnectionErrorReturnsNull(): void {
+    [$transport] = $this->transport([], [
+      new ConnectException('Connection refused', new Request('POST', 'http://127.0.0.1:3101/render')),
+    ]);
+    $this->assertNull($transport->render(['module' => '/a.js'], $this->runtime()));
   }
 
   /**
@@ -137,7 +150,7 @@ final class SidecarTransportTest extends UnitTestCase {
    *
    * @param array<string, mixed> $settings
    *   The site settings.
-   * @param list<\GuzzleHttp\Psr7\Response> $responses
+   * @param list<\GuzzleHttp\Psr7\Response|\Throwable> $responses
    *   The responses of the sidecar, in order.
    * @param bool|null $unixSocketSupport
    *   Overrides the local PHP capability for the request-option test.

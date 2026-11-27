@@ -72,9 +72,11 @@ interface SsrTransportInterface extends PluginInspectionInterface, ConfigurableI
    * @param \Drupal\sdc_islands\SsrRuntime\SsrRuntimeInterface $runtime
    *   The runtime to render in.
    *
-   * @return array{html: string, requests?: array<int, array{url: string, method: string, accept: string|null}>, fallback?: array<mixed>, head?: list<array{tag: string, attributes: array<string, string>, content: string}>}|null
-   *   NULL when SSR is unavailable or failed. "requests" lists the URLs the
-   *   component asked for that are not in "responses" yet.
+   * @return array{html: string, requests?: array<int, array{url: string, method: string, accept: string|null}>, fallback?: array<mixed>, head?: list<array{tag: string, attributes: array<string, string>, content: string}>}|array{error: string}|null
+   *   A SsrResult::failure() when the runtime answered but the component could
+   *   not render; NULL when SSR is unavailable (no answer,
+   *   transient). "requests" lists the URLs the component asked for
+   *   that are not in "responses" yet.
    *
    * @phpstan-impure
    */

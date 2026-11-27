@@ -24,6 +24,40 @@ namespace Drupal\sdc_islands\Ssr;
 final class SsrResult {
 
   /**
+   * A failed render: the runtime answered, the component could not render.
+   *
+   * It would fail the same way with the same payload, so callers treat it like
+   * a render (cacheable) and not like an outage (see isFailure()).
+   *
+   * @param string $message
+   *   Why the component could not render.
+   *
+   * @return array{error: string}
+   *   The failure.
+   */
+  public static function failure(string $message): array {
+    return ['error' => $message];
+  }
+
+  /**
+   * Whether a render() outcome is a failure() of the component.
+   *
+   * SsrClientInterface::render() has three outcomes: a result with "html"; a
+   * failure, i.e. the runtime answered but the component could not render
+   * (it would happen again with the same payload); and NULL, i.e. no answer
+   * from the runtime (transient: no endpoint, connection failure, timeout,
+   * 403/503/504, budget exhausted, breaker open).
+   *
+   * @param mixed $result
+   *   What render() returned.
+   *
+   * @phpstan-assert-if-true array{error: string} $result
+   */
+  public static function isFailure(mixed $result): bool {
+    return \is_array($result) && \is_string($result['error'] ?? NULL) && !isset($result['html']);
+  }
+
+  /**
    * Validates and normalizes a decoded runtime result.
    *
    * @param mixed $data

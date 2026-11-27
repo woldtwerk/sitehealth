@@ -204,15 +204,23 @@ final class IslandSsr implements TrustedCallbackInterface {
           $missing[] = $request;
         }
       }
-      if ($result === NULL || $missing === []) {
+      // The last round never renders again, so its requests are not fetched
+      // (that would only bubble the cacheability of unused sub-requests).
+      if ($result === NULL || SsrResult::isFailure($result) || $missing === [] || $round === self::MAX_ROUNDS - 1) {
         break;
       }
       $responses += $this->dataFetcher->fetch($missing, $cacheability);
     }
-    if ($result === NULL) {
-      // Client-only for now; cached so that the next render tries again.
+    if ($result === NULL || SsrResult::isFailure($result)) {
       BubbleableMetadata::createFromRenderArray($element)->merge($cacheability)->applyTo($element);
-      $this->fallback->apply($element, $result);
+      // Client-only either way. No answer (NULL) is transient: the fallback is
+      // cached briefly, so that the next render tries again. A failure of the
+      // component is cached like a render, without the fallback: it varies by
+      // the payload inputs collected in $cacheability and would fail the same
+      // way again.
+      if ($result === NULL) {
+        $this->fallback->apply($element, $result);
+      }
       return $element;
     }
 

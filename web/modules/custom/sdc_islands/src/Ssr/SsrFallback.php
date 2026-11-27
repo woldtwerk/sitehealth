@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\sdc_islands\Ssr;
 
+use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 
 /**
@@ -17,10 +18,13 @@ use Drupal\Core\Render\BubbleableMetadata;
  * - expires after MAX_AGE seconds in the render cache and Dynamic Page Cache,
  *   which also covers failures the breaker never sees (a component that
  *   timed out once);
- * - is kept out of the page cache, which ignores max-age, by DenySsrFallback,
- *   which denies every response carrying TAG (also when the island came from
- *   the render cache). No kill switch: it would also keep the page out of
- *   Dynamic Page Cache, which honours the max-age.
+ * - is page-cached only until its max-age: the page cache ignores max-age, so
+ *   SsrFallbackExpiry sets the Expires header of every response carrying TAG
+ *   (also when the island came from the render cache) to the max-age, and
+ *   keeps a max-age of 0 out of the page cache.
+ *
+ * The tag also marks markup rendered after a failed prefetch (see
+ * DataFetcher), which is just as transient.
  *
  * The one place callers ask, so the island types cannot drift apart.
  */
@@ -56,10 +60,20 @@ final class SsrFallback {
     if ($result !== NULL || !$this->ssrClient->isEnabled()) {
       return;
     }
-    BubbleableMetadata::createFromRenderArray($element)
-      ->addCacheTags([self::TAG])
-      ->mergeCacheMaxAge(self::MAX_AGE)
-      ->applyTo($element);
+    $metadata = BubbleableMetadata::createFromRenderArray($element);
+    self::markTransient($metadata);
+    $metadata->applyTo($element);
+  }
+
+  /**
+   * Marks cacheability as transient: tagged and short-lived.
+   *
+   * @param \Drupal\Core\Cache\RefinableCacheableDependencyInterface $cacheability
+   *   The cacheability to refine.
+   */
+  public static function markTransient(RefinableCacheableDependencyInterface $cacheability): void {
+    $cacheability->addCacheTags([self::TAG]);
+    $cacheability->mergeCacheMaxAge(self::MAX_AGE);
   }
 
 }

@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\sdc_islands\Unit;
 
+use Drupal\Core\Cache\CacheableJsonResponse;
 use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Cache\CacheableResponse;
 use Drupal\Core\Cache\Context\CacheContextsManager;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Tests\UnitTestCase;
 use Drupal\sdc_islands\Ssr\DataFetcher;
+use Drupal\sdc_islands\Ssr\SsrFallback;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\LoggerInterface;
@@ -97,6 +100,93 @@ final class DataFetcherTest extends UnitTestCase {
     // The sub-request is now the current request, as during its rendering.
     $nested = $fetcher->fetch([['url' => '/system/menu/footer', 'method' => 'GET']], new CacheableMetadata());
     $this->assertSame(403, $nested['/system/menu/footer']['status']);
+  }
+
+  /**
+   * The "user" context skips the menu linkset; failures are transient.
+   *
+   * Catches the menu island rendering once per logged-in user (the linkset
+   * declares its access cacheability itself), "user" going missing on other
+   * routes (custom prefixes may build per-user output), and a failed or 5xx
+   * prefetch being cached for long or fetched again in every render round.
+   * Each URL is fetched with its own collector, to tell their cacheability
+   * apart.
+   */
+  public function testCacheabilityOfPrefetchedResponses(): void {
+    require_once $this->root . '/core/includes/common.inc';
+    $GLOBALS['base_path'] = '/';
+    $contexts = $this->createMock(CacheContextsManager::class);
+    $contexts->method('assertValidTokens')->willReturn(TRUE);
+    $container = new ContainerBuilder();
+    $container->set('cache_contexts_manager', $contexts);
+    \Drupal::setContainer($container);
+
+    $requestStack = new RequestStack();
+    $requestStack->push(Request::create('https://example.com/page'));
+    $router = $this->createMock(RequestMatcherInterface::class);
+    $router->method('matchRequest')->willReturn([RouteObjectInterface::ROUTE_OBJECT => new Route('/')]);
+
+    $kernel = $this->createMock(HttpKernelInterface::class);
+    $kernel->method('handle')->willReturnCallback(static function (Request $request): Response {
+      switch ($request->getPathInfo()) {
+        case '/system/menu/main/linkset':
+          $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'system.menu.linkset');
+          $response = new CacheableJsonResponse([]);
+          $response->addCacheableDependency((new CacheableMetadata())->setCacheContexts(['user.permissions']));
+          return $response;
+
+        case '/api/down':
+          $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'api.down');
+          return new CacheableResponse('down', 503);
+
+        case '/api/boom':
+          throw new \RuntimeException('boom');
+
+        default:
+          $request->attributes->set(RouteObjectInterface::ROUTE_NAME, 'api.other');
+          return new CacheableResponse('other');
+      }
+    });
+
+    $fetcher = new DataFetcher(
+      $kernel,
+      $requestStack,
+      $this->createMock(LoggerInterface::class),
+      $this->getConfigFactoryStub([
+        'sdc_islands.ssr' => [
+          'fetch_replay' => TRUE,
+          'fetch_prefixes' => ['/system/menu/', '/api/'],
+        ],
+      ]),
+      'jsonapi',
+      $router,
+    );
+    $fetch = static function (string $url) use ($fetcher): array {
+      $cacheability = new CacheableMetadata();
+      $responses = $fetcher->fetch([['url' => $url, 'method' => 'GET']], $cacheability);
+      return [$responses[$url], $cacheability];
+    };
+
+    // The linkset varies by what it declares, not by user.
+    [, $cacheability] = $fetch('/system/menu/main/linkset');
+    $this->assertSame(['user.permissions'], $cacheability->getCacheContexts());
+    $this->assertNotContains(SsrFallback::TAG, $cacheability->getCacheTags());
+
+    // Any other route keeps "user".
+    [, $cacheability] = $fetch('/api/other');
+    $this->assertContains('user', $cacheability->getCacheContexts());
+
+    // A throwing sub-request is a 500 entry, so it is not fetched again.
+    [$response, $cacheability] = $fetch('/api/boom');
+    $this->assertSame(500, $response['status']);
+    $this->assertContains(SsrFallback::TAG, $cacheability->getCacheTags());
+    $this->assertLessThanOrEqual(SsrFallback::MAX_AGE, $cacheability->getCacheMaxAge());
+
+    // A server error is transient too, and its body is still replayed.
+    [$response, $cacheability] = $fetch('/api/down');
+    $this->assertSame(503, $response['status']);
+    $this->assertSame('down', $response['body']);
+    $this->assertContains(SsrFallback::TAG, $cacheability->getCacheTags());
   }
 
 }

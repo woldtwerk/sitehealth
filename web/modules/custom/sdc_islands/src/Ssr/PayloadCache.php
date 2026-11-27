@@ -14,9 +14,9 @@ use Drupal\Core\Site\Settings;
  * Decorates sdc_islands.ssr_client. The transport decides how a component is
  * rendered; whether an identical payload needs rendering again at all is the
  * same question for every transport, so it lives in this decorator instead of
- * inside each transport plugin. Failed renders are not cached: the runtime
- * may be down for a moment, and the next island should try again rather than
- * pin an empty result.
+ * inside each transport plugin. Failed renders (a SsrResult::failure() or NULL)
+ * are passed through and not cached: the runtime may be down for a moment, and
+ * the next island should try again rather than pin an empty result.
  *
  * The key is a hash of the whole payload: renderer, module URL, export, props,
  * rendered slots, import map (vendored package versions live in its URLs and
@@ -58,8 +58,11 @@ final class PayloadCache implements SsrClientInterface {
     }
 
     $result = $this->inner->render($payload);
-    if ($result === NULL) {
-      return NULL;
+    // Neither an outage (NULL) nor a failure of the component is cached: the
+    // runtime may be back by the next island, and a fixed component must not
+    // stay failed for the TTL. A failure is cached by IslandSsr like a render.
+    if ($result === NULL || SsrResult::isFailure($result)) {
+      return $result;
     }
     $ttl = $this->settings->get('sdc_islands_ssr_payload_cache_ttl', self::DEFAULT_TTL);
     $ttl = is_numeric($ttl) && (int) $ttl > 0 ? (int) $ttl : self::DEFAULT_TTL;
