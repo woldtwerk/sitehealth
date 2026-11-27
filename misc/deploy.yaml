@@ -1,0 +1,39 @@
+# Replace << deploy_path >> and << hostname >> with your values
+
+import:
+  - vendor/ueberbit/deployer-recipes/recipe/rsync.php
+
+config:
+  default_timeout: 600
+  keep_releases: 3
+  shared_files:
+    - web/sites/default/settings.local.php
+  shared_dirs:
+    - web/sites/default/files
+    - web/sites/default/private
+  rsync_exclude:
+
+hosts:
+  preview:
+    deploy_path: /var/www/<< deploy_path >>
+    hostname: << hostname >>
+    remote_user: uebersftp
+    env:
+      PATH: '/opt/php/8.3:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin'
+
+  production:
+    deploy_path: /var/www/<< deploy_path >>
+    hostname: << hostname >>
+    remote_user: uebersftp
+    env:
+      PATH: '/opt/php/8.3:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin'
+
+tasks:
+  deploy:post-update:
+    - cd: '{{current_path}}'
+    - run: touch ./web/.deploy.lock
+    - run: vendor/bin/drush deploy --yes
+    - run: bash misc/translate.sh
+    - run: vendor/bin/drush default-content-deploy:import --yes
+    - run: vendor/bin/drush cache:tag rendered
+    - run: rm -f ./web/.deploy.lock

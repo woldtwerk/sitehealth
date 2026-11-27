@@ -1,0 +1,15 @@
+# Custom (NOT ddev-generated) config.
+#
+# Serves Adminer and Mailpit on their own subdomains, e.g.
+# https://adminer.<project>.<tld> and https://mailpit.<project>.<tld>, instead
+# of only on ddev's port routers (:9101 / :8026). Subdomains can be docked as
+# iframes in the Vite DevTools.
+#
+# Both the hostnames and the Traefik router/service names contain the project
+# name, so the config is generated on every start by .ddev/scripts/subdomains.sh
+# (see there for details). Hostnames written in pre-start are picked up by the
+# same start.
+
+hooks:
+  pre-start:
+    - exec-host: bash .ddev/scripts/subdomains.sh

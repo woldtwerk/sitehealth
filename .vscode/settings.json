@@ -1,0 +1,92 @@
+{
+  /**
+   * @file
+   * Scaffold settings.json
+   * This file contains Drupal relevant settings for Visual Studio Code.
+   *
+   * The settings can be changed, but no personal settings should be added.
+   * Personal settings should be added to the user settings.json file.
+   * If you absolutly do not want this settings file, you need to add it to
+   * your global gitignore file.
+   */
+
+  /* Exclude from search */
+  "search.exclude": {
+    "**/.yarn": true,
+    "**/.pnp.*": true,
+    "**/dist": true,
+    "**/node_modules": true,
+    "**/vendor": true,
+    "**/libraries": true,
+    "**/_deprecated": true,
+    "**/*.sql": true,
+    "**/*.lock": true,
+  },
+
+  /* Override sdc schema (add Attributes and https://github.com/redhat-developer/vscode-yaml/issues/694) */
+  "yaml.schemas": {
+    "https://gist.githubusercontent.com/woldtwerk/74fe3d168f6ddab017a6a1aa362c1000/raw/metadata.schema.json": "*.component.yml"
+  },
+
+  /* Add relative path to vscode.html-custom-data.json starting with './web'. placeholders don't work :(  */
+  "html.customData": [
+    // "./web/themes/custom/my_theme/.uebertool/vscode.html-custom-data.json",
+  ],
+
+  /* Hide from Explorer */
+  "files.exclude": {},
+
+  /* General Editor Settings */
+  "editor.autoIndent": "advanced",
+  "editor.insertSpaces": true,
+  "editor.renderWhitespace": "boundary",
+  "editor.tabSize": 2,
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "css.validate": false,
+
+  /* File associations */
+  "files.associations": {
+    "*.inc": "php",
+    "*.module": "php",
+    "*.install": "php",
+    "*.theme": "php",
+    "*.test": "php",
+    "*.php": "php",
+    "*.info": "ini",
+    "*.css": "tailwindcss"
+  },
+
+  /* Emmet */
+  "emmet.includeLanguages": {
+    "twig": "html"
+  },
+
+  /* Quick Suggest for Tailwind  */
+  "editor.quickSuggestions": {
+    "strings": true
+  },
+
+  /* Tailwind CSS IntelliSense */
+  "tailwindCSS.experimental.classRegex": [
+    ["\\{%([^%]*)%\\}", "(?:'|\"|`)([^\"'`]*)(?:'|\"|`)"], // {% set classes = [] %}
+    ["attributes\\.(?:add|remove)Class\\(([^)]*)\\)", "(?:'|\"|`)([^\"'`]*)(?:'|\"|`)"], // twig addClass
+    ["(?:class:\\s*([^)]*)\\])", "(?:'|\"|`)([^\"'`]*)(?:'|\"|`)"], // twig class object
+    ["(?:class\\(([^)]*)\\))", "(?:'|\"|`)([^\"'`]*)(?:'|\"|`)"] // twig class function
+  ],
+
+  /* PHPCBF */
+  "phpsab.fixerEnable": true,
+  "phpsab.snifferEnable": true,
+  "phpsab.executablePathCS": "./vendor/bin/phpcs",
+  "phpsab.executablePathCBF": "./vendor/bin/phpcbf",
+  "phpsab.standard": "./phpcs.xml",
+  "phpsab.snifferMode": "onType",
+  "phpsab.debug": true,
+
+  /* PHPStan */
+  "phpstan.binPath": "vendor/bin/phpstan",
+  "phpstan.configFile": "phpstan.neon",
+
+  "npm.packageManager": "pnpm",
+}

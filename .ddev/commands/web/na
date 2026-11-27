@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run na in the web container
+## Usage: na
+## Example: "ddev na"
+## ExecRaw: true
+## HostWorkingDir: true
+
+na "$@"

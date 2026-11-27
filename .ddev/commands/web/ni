@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run ni in the web container
+## Usage: ni
+## Example: "ddev ni"
+## ExecRaw: true
+## HostWorkingDir: true
+
+ni "$@"

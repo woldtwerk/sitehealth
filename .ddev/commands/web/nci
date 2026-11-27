@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run nci in the web container
+## Usage: nci
+## Example: "ddev nci"
+## ExecRaw: true
+## HostWorkingDir: true
+
+nci "$@"

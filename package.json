@@ -1,0 +1,45 @@
+{
+  "author": {
+    "name": "UEBERBIT GmbH",
+    "url": "https://ueberbit.de"
+  },
+  "scripts": {
+    "build": "bash misc/frontend.sh --build",
+    "dev": "bash misc/frontend.sh --dev",
+    "lint": "pnpm lint:php && pnpm lint:phpstan && pnpm lint:js && pnpm lint:css",
+    "lint:php": "bash misc/lint.sh php",
+    "lint:phpstan": "bash misc/lint.sh phpstan",
+    "lint:js": "bash misc/lint.sh js",
+    "lint:css": "bash misc/lint.sh css",
+    "update": "bash misc/update.sh",
+    "upgrade:check": "taze -r -f",
+    "upgrade:apply": "taze -r -w"
+  },
+  "devDependencies": {
+    "@eslint-react/eslint-plugin": "3.0.0",
+    "@ueberbit/eslint-config": "0.8.1",
+    "@ueberbit/stylelint-config": "0.8.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "lint-staged": "^17.0.5",
+    "simple-git-hooks": "^2.13.1",
+    "taze": "^19.12.0",
+    "typescript": "6.0.3"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "if ddev exec true >/dev/null 2>&1; then ddev exec pnpm exec lint-staged; else pnpm exec lint-staged; fi",
+    "preserveUnused": true
+  },
+  "lint-staged": {
+    "web/{themes,modules}/custom/**/*.{ts,tsx,mts,js,mjs,vue}": "pnpm exec eslint --cache --fix",
+    "web/themes/custom/**/*.css": "pnpm exec stylelint --fix",
+    "web/{themes,modules}/custom/**/*.{php,module,inc,install,test,profile,theme}": "./vendor/bin/phpcbf --standard=./phpcs.xml"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.0.0",
+      "onFail": "download"
+    }
+  }
+}

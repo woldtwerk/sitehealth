@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run nun in the web container
+## Usage: nun
+## Example: "ddev nun"
+## ExecRaw: true
+## HostWorkingDir: true
+
+nun "$@"

@@ -1,0 +1,15 @@
+# https://github.com/drush-ops/drush/blob/master/examples/example.drush.yml
+command:
+  sql:
+    dump:
+      options:
+        structure-tables-key: common
+sql:
+  structure-tables:
+    common:
+      - cache
+      - cache_*
+      - sessions
+      - 'search_*'
+      - watchdog
+      - webprofiler

@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run nup in the web container
+## Usage: nup
+## Example: "ddev nup"
+## ExecRaw: true
+## HostWorkingDir: true
+
+nup "$@"

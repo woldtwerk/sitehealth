@@ -1,0 +1,20 @@
+# https://github.com/drush-ops/drush/blob/master/examples/example.site.yml
+# prev:
+#   host: {{ host }}.ueberbit.de
+#   user: uebersftp
+#   root: /var/www/{{ host }}/current/web
+#   uri: https://bauer.prev.ueberbit.de
+#   paths:
+#     drush-script: /var/www/{{ host }}/current/vendor/bin/drush
+#   env-vars:
+#     PATH: '/opt/php/8.3:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin'
+
+# prod:
+#   host: {{ host }}.ueberbit.de
+#   user: uebersftp
+#   root: /var/www/{{ host }}/current/web
+#   uri: https://www.bauer.de
+#   paths:
+#     drush-script: /var/www/bauer.de/current/vendor/bin/drush
+#   env-vars:
+#     PATH: '/opt/php/8.3:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin'

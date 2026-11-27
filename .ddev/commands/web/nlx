@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run nlx in the web container
+## Usage: nlx
+## Example: "ddev nlx"
+## ExecRaw: true
+## HostWorkingDir: true
+
+nlx "$@"

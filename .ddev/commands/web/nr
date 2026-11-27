@@ -1,0 +1,9 @@
+#!/bin/bash
+
+## Description: Run nr in the web container
+## Usage: nr
+## Example: "ddev nr"
+## ExecRaw: true
+## HostWorkingDir: true
+
+nr "$@"

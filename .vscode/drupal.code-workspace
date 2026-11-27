@@ -1,0 +1,16 @@
+{
+  "folders": [
+    {
+      "name": "themes",
+      "path": "../web/themes/custom"
+    },
+    {
+      "name": "modules",
+      "path": "../web/modules/custom"
+    },
+    {
+      "name": "/",
+      "path": "../"
+    },
+  ]
+}

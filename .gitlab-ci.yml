@@ -1,0 +1,66 @@
+default:
+  image: registry.gitlab.ueberbit.de/ueberbit-ci/build:7.x
+  before_script:
+    - source misc/env.sh
+
+include:
+  - project: 'ueberbit-frontend/renovate-config'
+    file: 'renovate.yml'
+
+stages:
+  - renovate
+  - test
+  - deploy
+
+# Tests
+.codestyle:
+  before_script:
+    - source misc/env.sh
+    - composer install --no-interaction --no-scripts
+    - pnpm i --frozen-lockfile --dev --ignore-scripts
+  stage: test
+  tags:
+    - hetzner
+  only:
+    - main
+    - /^feature\/.*$/
+
+codestyle:js:
+  extends: .codestyle
+  script:
+    - bash misc/lint.sh js
+
+# codestyle:css:
+#   extends: .codestyle
+#   script:
+#     - bash misc/lint.sh css
+
+codestyle:php:
+  extends: .codestyle
+  script:
+    - bash misc/lint.sh php
+
+# Deployments
+# deploy:drupal:preview:
+#   stage: deploy
+#   script:
+#     - bash misc/frontend.sh --build
+#     - pnpm i --frozen-lockfile --prod --force --ignore-scripts # Remove dev dependencies, if you want to rsync node_modules
+#     - composer install --prefer-dist --no-progress --no-interaction --no-dev --optimize-autoloader
+#     - vendor/bin/dep --file misc/deploy.yaml deploy preview
+#   tags:
+#     - internal
+#   only:
+#     - preview
+
+# deploy:drupal:production:
+#   stage: deploy
+#   script:
+#     - bash misc/frontend.sh --build
+#     - pnpm i --frozen-lockfile --prod --force --ignore-scripts # Remove dev dependencies, if you want to rsync node_modules
+#     - composer install --prefer-dist --no-progress --no-interaction --no-dev --optimize-autoloader
+#     - vendor/bin/dep --file misc/deploy.yaml deploy production
+#   tags:
+#     - internal
+#   only:
+#     - production
