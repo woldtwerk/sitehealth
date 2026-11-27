@@ -1,0 +1,7 @@
+# Mercure hub inside FrankenPHP (see frankenphp/mercure.caddyfile).
+# Requires MERCURE_PUBLISHER_JWT_KEY and MERCURE_SUBSCRIBER_JWT_KEY in the
+# git-ignored .ddev/.env:
+#   echo "MERCURE_PUBLISHER_JWT_KEY=$(openssl rand -hex 32)" >> .ddev/.env
+#   echo "MERCURE_SUBSCRIBER_JWT_KEY=$(openssl rand -hex 32)" >> .ddev/.env
+web_environment:
+  - CADDY_SERVER_EXTRA_DIRECTIVES=import /var/www/html/.ddev/frankenphp/mercure.caddyfile

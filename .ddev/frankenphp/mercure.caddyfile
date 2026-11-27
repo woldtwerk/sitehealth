@@ -1,0 +1,23 @@
+# Mercure hub of FrankenPHP, served at /.well-known/mercure.
+# Imported into the site blocks of web-build/Caddyfile.frankenphp through
+# CADDY_SERVER_EXTRA_DIRECTIVES (see config.mercure.yaml), i.e. into both the
+# :80 and :443 site blocks.
+#
+# Modern mode: tokens must be RFC 9068 access tokens (typ at+jwt) with
+# iss = the issuer below, aud = resource_identifier, exp and
+# authorization_details. Drupal is the issuer. Keys come from the git-ignored
+# .ddev/.env. Without `anonymous`, every subscriber needs a token; Drupal issues
+# it as the mercureAuthorization cookie.
+mercure {
+	# Same name in the :80 and :443 site blocks = one shared hub.
+	name sitehealth
+	issuer {$DDEV_PRIMARY_URL} {
+		publisher {
+			jwt {env.MERCURE_PUBLISHER_JWT_KEY} HS256
+		}
+		subscriber {
+			jwt {env.MERCURE_SUBSCRIBER_JWT_KEY} HS256
+		}
+	}
+	resource_identifier {$DDEV_PRIMARY_URL}/.well-known/mercure
+}

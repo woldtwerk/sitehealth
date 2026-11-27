@@ -1,0 +1,29 @@
+# SSR sidecar for web/modules/custom/sdc_islands (transport: sidecar,
+# runtime: node, endpoint http://127.0.0.1:3101).
+#
+# Node (port 3101): read-only access to modules/, themes/, public files and
+# node_modules/ (not settings.php or .env), no child processes, no fs writes,
+# empty env. --allow-net is required to listen and is all-or-nothing in Node 26;
+# component code still cannot fetch() or import node: builtins (see
+# ssr/fetch-scope.mjs, ssr/resolve.mjs, and ssr/worker.mjs, which deletes
+# process.getBuiltinModule()). --allow-worker lets the sidecar render in worker
+# threads (ssr/pool.mjs), so a hanging component can be terminated; workers
+# inherit these permissions. Needs Node >= 25 (see .node-version).
+#
+# Shared secret: the daemon gets SDC_ISLANDS_SSR_SECRET from the web
+# container's environment, which DDEV fills from the git-ignored .ddev/.env.
+# Drupal must send the same value ($settings['sdc_islands_ssr_secret'], see
+# sdc_islands' README); unset on both sides, the sidecar accepts any local
+# request and logs a warning. Use a value without spaces (openssl rand -hex 32).
+#
+# Worker recycling: SDC_SSR_WORKER_MAX_RENDERS and SDC_SSR_WORKER_MAX_AGE are
+# passed on the same way (unset: the defaults of ssr/server.mjs).
+#
+# Unix socket (opt-in; TCP remains the default): set SDC_SSR_NODE_SOCKET in
+# .ddev/.env to an absolute path inside the web container (for example
+# /tmp/sdc-islands-node.sock), restart, and configure Drupal's endpoint as
+# unix:///the/same/path.sock. Drupal reaches it through PHP's curl extension.
+web_extra_daemons:
+  - name: "sdc-islands-ssr"
+    command: "env -i PATH=/usr/local/n/bin:/usr/local/bin:/usr/bin:/bin SDC_ISLANDS_SSR_SECRET=${SDC_ISLANDS_SSR_SECRET-} SDC_SSR_WORKER_MAX_RENDERS=${SDC_SSR_WORKER_MAX_RENDERS-} SDC_SSR_WORKER_MAX_AGE=${SDC_SSR_WORKER_MAX_AGE-} SDC_SSR_SOCKET=${SDC_SSR_NODE_SOCKET-} node --permission --allow-net --allow-worker ${SDC_SSR_NODE_SOCKET:+--allow-fs-read=$SDC_SSR_NODE_SOCKET --allow-fs-write=$SDC_SSR_NODE_SOCKET} --allow-fs-read=/var/www/html/web/modules --allow-fs-read=/var/www/html/web/themes --allow-fs-read=/var/www/html/web/sites/default/files --allow-fs-read=/var/www/html/node_modules web/modules/custom/sdc_islands/ssr/server.mjs"
+    directory: /var/www/html

@@ -1,0 +1,12 @@
+name: frankenphp
+repository: ddev/ddev-frankenphp
+version: v1.3.2
+install_date: "2026-11-26T14:06:04+01:00"
+project_files:
+    - config.frankenphp.yaml
+    - docker-compose.frankenphp.yaml
+    - web-build/Caddyfile.frankenphp
+    - web-build/Dockerfile.frankenphp
+    - web-build/pre.Dockerfile.frankenphp
+global_files: []
+removal_actions: []
