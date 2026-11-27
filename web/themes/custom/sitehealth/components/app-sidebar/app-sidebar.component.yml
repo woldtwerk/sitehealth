@@ -36,6 +36,9 @@ props:
             type: string
           name:
             type: string
+          icon:
+            type: [string, 'null']
+            description: Relative URL of the project's favicon; the globe is shown without it.
     addProjectUrl:
       type: string
       format: uri-reference

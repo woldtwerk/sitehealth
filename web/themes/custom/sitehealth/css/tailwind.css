@@ -165,10 +165,21 @@
 }
 
 /*
+ * The toaster island shows the status messages as toasts and sets the
+ * attribute on <html>. Without it (no JavaScript, a failed island) they stay
+ * inline.
+ */
+[data-toaster] [data-drupal-messages] {
+  display: none;
+}
+
+/*
  * View transitions for the #main navigation (hx-swap "transition:true" in
  * page.html.twig). Everything outside #main gets its own name, so the root
  * cross-fade (a quick one) only touches the page content and the chrome stays
- * put. Local tabs morph their active pill (css/drupal-admin.css).
+ * put. Local tabs morph their active pill (css/drupal-admin.css). The toasts
+ * stay in the root on purpose: sonner's list has no height, and with a name of
+ * its own they are not painted during the transition.
  */
 #app-sidebar {
   view-transition-name: app-sidebar;

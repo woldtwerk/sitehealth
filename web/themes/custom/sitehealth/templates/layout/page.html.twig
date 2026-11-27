@@ -16,6 +16,8 @@
  * - The header holds the admin menu island (sitehealth_shell.admin_menu, only
  *   on admin routes and without the permission NULL). Admin routes (/admin/*) render the same shell;
  *   their page title and local tasks/actions blocks are in page.content.
+ * - The toaster island (sitehealth_shell.toaster) turns the status messages
+ *   into toasts. It is outside <main>: a swap must not unmount it.
  * - The #main swap runs in a view transition (transition:true; CSS in
  *   tailwind.css): the swap happens inside document.startViewTransition().
  * - hx-boost on the shell makes every link below it an htmx navigation into
@@ -63,6 +65,8 @@
         {% endif %}
       </main>
     </div>
+
+    {{ sitehealth_shell.toaster }}
   </div>
 {% else %}
   <div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-8 px-4 py-6">

@@ -4,3 +4,15 @@ services:
 
   # Which projects an account may see; for listings (see its README section).
   Drupal\sitehealth_core\ProjectAccess: ~
+
+  logger.channel.sitehealth:
+    parent: logger.channel_base
+    arguments: ['sitehealth']
+
+  # The project favicons (see FaviconFetcher and FaviconQueueWorker).
+  Drupal\sitehealth_core\Favicon\HostResolverInterface: '@Drupal\sitehealth_core\Favicon\DnsHostResolver'
+  Drupal\sitehealth_core\Favicon\DnsHostResolver: ~
+  Drupal\sitehealth_core\Favicon\FaviconFetcher:
+    arguments:
+      $logger: '@logger.channel.sitehealth'
+  Drupal\sitehealth_core\Favicon\FaviconStore: ~

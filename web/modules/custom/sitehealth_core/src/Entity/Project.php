@@ -106,6 +106,14 @@ class Project extends ContentEntityBase implements EntityOwnerInterface, EntityC
   }
 
   /**
+   * Returns the URI of the stored favicon, if there is one.
+   */
+  public function getFaviconUri(): ?string {
+    $uri = $this->get('favicon')->value;
+    return is_string($uri) && $uri !== '' ? $uri : NULL;
+  }
+
+  /**
    * {@inheritdoc}
    *
    * @return array<\Drupal\Core\Field\FieldDefinitionInterface>
@@ -177,6 +185,12 @@ class Project extends ContentEntityBase implements EntityOwnerInterface, EntityC
       ->setDescription(new TranslatableMarkup('Audit every page for desktop as well as for mobile.'))
       ->setDefaultValue(FALSE)
       ->setDisplayOptions('form', ['type' => 'boolean_checkbox', 'settings' => ['display_label' => TRUE], 'weight' => 7]);
+
+    // Not in the form: the favicon queue worker sets it (the local copy of the
+    // site's icon, see FaviconQueueWorker).
+    $fields['favicon'] = BaseFieldDefinition::create('string')
+      ->setLabel(new TranslatableMarkup('Favicon'))
+      ->setSetting('max_length', 255);
 
     $fields['created'] = BaseFieldDefinition::create('created')
       ->setLabel(new TranslatableMarkup('Created'));

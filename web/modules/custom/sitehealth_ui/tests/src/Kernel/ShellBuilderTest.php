@@ -90,6 +90,7 @@ class ShellBuilderTest extends KernelTestBase {
       $this->container->get('router.admin_context'),
       $fetcher,
       $this->container->get('entity_type.manager'),
+      $this->container->get('file_url_generator'),
     );
   }
 
@@ -178,6 +179,31 @@ class ShellBuilderTest extends KernelTestBase {
   }
 
   /**
+   * The switcher offers the local favicon of a project, or NULL without one.
+   */
+  public function testSwitcherIcon(): void {
+    $user = $this->createUser(['access sitehealth']);
+    $with = $this->createProject('With', [$user->id()]);
+    $without = $this->createProject('Without', [$user->id()]);
+    $with->set('favicon', 'public://sitehealth/favicons/abc.png')->save();
+
+    $this->request('entity.sitehealth_project.collection');
+    $this->container->get('current_user')->setAccount($user);
+    $projects = $this->sidebarProps()['projects'];
+    $this->assertIsArray($projects);
+    $icons = array_column($projects, 'icon', 'slug');
+    $this->assertSame(
+      [
+        (string) $with->id() => $this->container->get('file_url_generator')->generateString('public://sitehealth/favicons/abc.png'),
+        (string) $without->id() => NULL,
+      ],
+      $icons,
+    );
+    $this->assertStringStartsWith('/', (string) $icons[(string) $with->id()]);
+    $this->assertStringEndsWith('/sitehealth/favicons/abc.png', (string) $icons[(string) $with->id()]);
+  }
+
+  /**
    * The switcher lists the projects the user may view, sorted by name.
    */
   public function testSwitcherShowsOnlyOwnProjects(): void {
@@ -190,7 +216,10 @@ class ShellBuilderTest extends KernelTestBase {
     $this->request('entity.sitehealth_project.collection');
     $this->container->get('current_user')->setAccount($a);
     $this->assertSame(
-      [['slug' => (string) $alpha->id(), 'name' => 'alpha'], ['slug' => (string) $both->id(), 'name' => 'Both']],
+      [
+        ['slug' => (string) $alpha->id(), 'name' => 'alpha', 'icon' => NULL],
+        ['slug' => (string) $both->id(), 'name' => 'Both', 'icon' => NULL],
+      ],
       $this->sidebarProps()['projects'],
     );
     $this->assertNotContains((string) $beta->id(), array_column($this->sidebarProps()['projects'], 'slug'));

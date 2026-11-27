@@ -57,6 +57,15 @@ copies.
   `htmx:pushedIntoHistory`, `htmx:historyRestore` and `popstate`; the server
   only renders the initial state. Project hrefs contain `__project__`, filled
   in on the client.
+- **Toasts.** `components/toaster` (outside `<main>`) shows
+  `[data-drupal-messages]` as sonner toasts, on load and whenever htmx or
+  `Drupal.Message` adds some; `templates/misc/status-messages.html.twig` marks
+  each message. Errors and warnings stay until closed or until their message
+  leaves the page. The inline markup stays (hidden by `data-toaster` on
+  `<html>`), so it shows without JavaScript and in the plain layout. Call
+  `toast()` only inside that island: another build (`shell.ts`) would get its own
+  sonner instance. `settings-form` has its own `Toaster`; on a shell page it
+  would show every toast twice.
 - **Strings.** Island texts arrive as props translated in PHP, never as
   English literals in TSX.
 - **Core's `hidden.module.css` is removed** (`libraries-override` of

@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Drupal\Tests\sitehealth_ui\Functional;
 
 use Symfony\Component\BrowserKit\Response;
+use Symfony\Component\DomCrawler\Crawler;
 use Behat\Mink\Driver\BrowserKitDriver;
+use Drupal\asset_pipeline\Manifest\Manifest;
+use Drupal\asset_pipeline\Manifest\ManifestStorage;
+use Drupal\Core\File\FileSystemInterface;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\user\UserInterface;
@@ -50,14 +54,42 @@ class ProjectScreensTest extends BrowserTestBase {
     $this->container->get('theme_installer')->install(['sitehealth']);
     $this->config('system.theme')->set('default', 'sitehealth')->save();
     $this->admin = $this->drupalCreateUser(['administer sitehealth projects', 'access user profiles']);
+    $this->writeIslandManifest();
   }
 
   /**
-   * Loads a project by name.
+   * Gives the test site an asset build that knows the form island.
+   *
+   * A test site has no build, so the island would have no module URL and
+   * Canvas would render an error instead of the `canvas-island` element. The
+   * module is a placeholder file: the browser side is checked by hand.
+   */
+  private function writeIslandManifest(): void {
+    $entry = 'themes/custom/sitehealth/components/entity-form/entity-form.react.tsx';
+    $file = 'entity-form.react-TESTTEST.js';
+    $uri = ManifestStorage::storeUri($file);
+    $directory = dirname($uri);
+    $this->container->get('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY);
+    file_put_contents($uri, 'export default function () {}');
+    $this->container->get('asset_pipeline.manifest_storage')->save(new Manifest(
+      str_repeat('a', 16),
+      '',
+      '',
+      time(),
+      [$entry => $file],
+      [],
+      [],
+    ));
+  }
+
+  /**
+   * Loads a project by name, as the site has stored it.
    */
   private function loadProject(string $name): ?Project {
-    $projects = $this->container->get('entity_type.manager')->getStorage('sitehealth_project')
-      ->loadByProperties(['name' => $name]);
+    $storage = $this->container->get('entity_type.manager')->getStorage('sitehealth_project');
+    // The requests change projects the test may have loaded before.
+    $storage->resetCache();
+    $projects = $storage->loadByProperties(['name' => $name]);
     $project = reset($projects);
     return $project instanceof Project ? $project : NULL;
   }
@@ -102,6 +134,67 @@ class ProjectScreensTest extends BrowserTestBase {
     $form = $crawler->selectButton($button)->form($values);
     $url = $this->getAbsoluteUrl($path) . (str_contains($path, '?') ? '&' : '?') . '_wrapper_format=drupal_htmx';
     $client->request('POST', $url, $form->getPhpValues());
+    return $client->getInternalResponse();
+  }
+
+  /**
+   * Reads the props of the form island from an HTML document.
+   *
+   * @return array<string, mixed>
+   *   The decoded props of `sitehealth:entity-form`.
+   */
+  private function islandProps(string $html): array {
+    $island = (new Crawler($html))->filter('canvas-island[data-component-id="sitehealth:entity-form"]');
+    $this->assertCount(1, $island, 'The page has exactly one form island.');
+    $encoded = json_decode((string) $island->attr('props'), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertIsArray($encoded);
+    // Every prop is a JSON string inside the attribute (decodeSerializedProps).
+    return array_map(static fn (mixed $value): mixed => is_string($value) ? json_decode($value, TRUE) ?? $value : $value, $encoded);
+  }
+
+  /**
+   * Posts an add or edit form from its island props, as the browser does.
+   *
+   * The island submits the hidden inputs, the fields and the button of the
+   * server-built form to its action; the request is the one a form with a
+   * normal POST, or htmx (`$htmx`), would send. Unlisted fields keep the value
+   * the island shows.
+   *
+   * @param array<string, mixed> $props
+   *   The props of the island that was rendered.
+   * @param array<string, string> $values
+   *   Field values by field name, e.g. `name[0][value]`.
+   * @param bool $htmx
+   *   Whether to send the request headers of htmx.
+   */
+  private function postIslandForm(array $props, array $values, bool $htmx): Response {
+    $driver = $this->getSession()->getDriver();
+    $this->assertInstanceOf(BrowserKitDriver::class, $driver);
+    $client = $driver->getClient();
+    $client->followRedirects(FALSE);
+    $query = '';
+    if ($htmx) {
+      $client->setServerParameter('HTTP_HX_REQUEST', 'true');
+      $client->setServerParameter('HTTP_HX_TARGET', 'main');
+      $query = '?_wrapper_format=drupal_htmx';
+    }
+    $post = [];
+    foreach ($props['hidden'] as $input) {
+      $post[] = rawurlencode($input['name']) . '=' . rawurlencode($input['value']);
+    }
+    foreach ($props['fields'] as $field) {
+      $value = $values[$field['name']] ?? $field['value'];
+      // An unchecked checkbox is not submitted.
+      if ($field['kind'] === 'checkbox') {
+        $value = $value ? $field['returnValue'] : NULL;
+      }
+      if ($value !== NULL) {
+        $post[] = rawurlencode($field['name']) . '=' . rawurlencode((string) $value);
+      }
+    }
+    $post[] = rawurlencode($props['submit']['name']) . '=' . rawurlencode($props['submit']['value']);
+    parse_str(implode('&', $post), $parameters);
+    $client->request('POST', $this->getAbsoluteUrl($props['action']) . $query, $parameters);
     return $client->getInternalResponse();
   }
 
@@ -183,21 +276,24 @@ class ProjectScreensTest extends BrowserTestBase {
 
     $this->drupalGet('/projects/add');
     $this->assertSession()->statusCodeEquals(200);
-    $this->assertSession()->elementExists('css', '#app-shell main#main form.drupal-admin');
+    $this->assertSession()->elementExists('css', '#app-shell main#main canvas-island[data-component-id="sitehealth:entity-form"]');
     $this->assertSession()->elementTextEquals('css', 'main#main h1', 'Add project');
     $this->assertCount(1, $this->getSession()->getPage()->findAll('css', 'h1'));
-    // Admin-style forms of /admin keep a normal POST: this one is opted in.
-    $form = $this->assertSession()->elementExists('css', 'main#main form');
-    $this->assertSame('#main', $form->getAttribute('hx-target'));
-    $this->assertSame('innerHTML transition:true', $form->getAttribute('hx-swap'));
-    $this->assertSame('/projects/add', $form->getAttribute('hx-post'));
-    $this->assertSame('/projects/add', $form->getAttribute('action'));
+    // The island carries the htmx target of the form; there is no form markup
+    // of Form API any more.
+    $props = $this->islandProps($this->getSession()->getPage()->getContent());
+    $this->assertSame('/projects/add', $props['action']);
+    $this->assertSame('#main', $props['target']);
+    $this->assertSame('innerHTML transition:true', $props['swap']);
 
-    $this->submitForm([
+    $response = $this->postIslandForm($props, [
       'name[0][value]' => 'Gamma',
       'base_url[0][value]' => 'https://gamma.example.com',
       'members[target_id]' => $member->getAccountName() . ' (' . $member->id() . ')',
-    ], 'Save');
+    ], FALSE);
+    $this->assertSame(303, $response->getStatusCode());
+    $this->getSession()->getDriver()->getClient()->followRedirects(TRUE);
+    $this->drupalGet($response->getHeader('Location'));
     $project = $this->loadProject('Gamma');
     $this->assertNotNull($project);
     $this->assertSame([(int) $member->id()], $project->getMemberIds());
@@ -208,9 +304,16 @@ class ProjectScreensTest extends BrowserTestBase {
     $this->assertSession()->elementTextEquals('css', 'main#main h1', 'Edit Gamma');
     $crumbs = $this->getSession()->getPage()->findAll('css', 'main#main nav ol li');
     $this->assertSame(['Projects /', 'Gamma /', 'Edit Gamma'], array_map(static fn ($li): string => $li->getText(), $crumbs));
-    $this->submitForm(['name[0][value]' => 'Gamma 2'], 'Save');
+    $props = $this->islandProps($this->getSession()->getPage()->getContent());
+    $this->assertSame('/projects/' . $project->id() . '/settings', $props['action']);
+    $this->assertSame('/projects/' . $project->id() . '/delete', $props['delete']['url']);
+    $response = $this->postIslandForm($props, ['name[0][value]' => 'Gamma 2'], FALSE);
+    $this->assertSame(303, $response->getStatusCode());
+    $this->getSession()->getDriver()->getClient()->followRedirects(TRUE);
+    $this->drupalGet($response->getHeader('Location'));
     $this->assertSession()->addressEquals('/projects/' . $project->id() . '/dashboard');
     $this->assertSession()->pageTextContains('Saved project Gamma 2.');
+    $this->assertSame([(int) $member->id()], $this->loadProject('Gamma 2')?->getMemberIds());
 
     $this->drupalGet('/projects/' . $project->id() . '/delete');
     $this->assertSession()->elementTextEquals('css', 'main#main h1', 'Delete Gamma 2');
@@ -246,28 +349,30 @@ class ProjectScreensTest extends BrowserTestBase {
     $this->drupalGet('/projects/add', $query);
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->elementNotExists('css', '#app-shell');
-    $form = $this->assertSession()->elementExists('css', 'form[hx-post]');
-    // The rendered action is a clean path: no wrapper parameter, no token.
-    $this->assertSame('/projects/add', $form->getAttribute('hx-post'));
-    // The new form_build_id must stay in the swapped form: no OOB swap.
-    $this->assertSession()->elementExists('css', 'form input[name="form_build_id"]');
-    $this->assertSession()->elementNotExists('css', '[hx-swap-oob], [data-hx-swap-oob]');
+    $props = $this->islandProps($this->getSession()->getPage()->getContent());
+    $this->assertSame('/projects/add', $props['action']);
+    $this->assertSame('#main', $props['target']);
 
     // First submit: an invalid URL. The form comes back, in the fragment.
-    $response = $this->postLikeHtmx(['name[0][value]' => 'Delta', 'base_url[0][value]' => 'ftp://nope'], 'Save');
+    $response = $this->postIslandForm($props, ['name[0][value]' => 'Delta', 'base_url[0][value]' => 'ftp://nope'], TRUE);
     $this->assertSame(200, $response->getStatusCode());
     $this->assertNull($response->getHeader('HX-Location'));
     $this->assertNull($this->loadProject('Delta'));
-    $this->assertSession()->elementNotExists('css', '#app-shell');
-    $this->assertSession()->elementExists('css', 'form[hx-post] input[name="base_url[0][value]"].error[aria-invalid="true"]');
-    $this->assertSession()->elementExists('css', '[role="alert"], .messages--error');
-    // The re-rendered form is an htmx form again, with a fresh form_build_id.
-    $this->assertSession()->elementExists('css', 'form[hx-post="/projects/add"]');
-    $this->assertSession()->elementExists('css', 'form input[name="form_build_id"]');
+    $html = $response->getContent();
+    $this->assertStringNotContainsString('id="app-shell"', $html);
+    // The island remounts with the server's error on the field, and the input.
+    $props = $this->islandProps($html);
+    $fields = array_column($props['fields'], NULL, 'name');
+    $this->assertNotNull($fields['base_url[0][value]']['errors']);
+    $this->assertSame('ftp://nope', $fields['base_url[0][value]']['value']);
+    $this->assertNull($fields['name[0][value]']['errors']);
+    $this->assertSame('/projects/add', $props['action']);
+    // The fresh form_build_id is part of the props.
+    $this->assertContains('form_build_id', array_column($props['hidden'], 'name'));
 
     // Second submit of the re-rendered form: valid. A redirect would be
     // followed by the XHR without pushing the URL, so it is HX-Location.
-    $response = $this->postLikeHtmx(['base_url[0][value]' => 'https://delta.example.com'], 'Save');
+    $response = $this->postIslandForm($props, ['base_url[0][value]' => 'https://delta.example.com'], TRUE);
     $project = $this->loadProject('Delta');
     $this->assertNotNull($project);
     $this->assertSame(200, $response->getStatusCode());
@@ -301,19 +406,39 @@ class ProjectScreensTest extends BrowserTestBase {
   public function testSamePostWithoutHtmxRedirects(): void {
     $this->drupalLogin($this->admin);
     $this->drupalGet('/projects/add');
-    $client = $this->getSession()->getDriver()->getClient();
-    $client->followRedirects(FALSE);
-    $form = $client->getCrawler()->selectButton('Save')->form([
+    $props = $this->islandProps($this->getSession()->getPage()->getContent());
+    $response = $this->postIslandForm($props, [
       'name[0][value]' => 'Epsilon',
       'base_url[0][value]' => 'https://epsilon.example.com',
-    ]);
-    $client->request('POST', $form->getUri(), $form->getPhpValues());
-    $response = $client->getInternalResponse();
+    ], FALSE);
     $project = $this->loadProject('Epsilon');
     $this->assertNotNull($project);
     $this->assertSame(303, $response->getStatusCode());
     $this->assertNull($response->getHeader('HX-Location'));
     $this->assertStringEndsWith('/projects/' . $project->id() . '/dashboard', $response->getHeader('Location'));
+  }
+
+  /**
+   * A project created with members: the members are assigned.
+   */
+  public function testCreateWithMembers(): void {
+    $first = $this->drupalCreateUser(['access sitehealth'], 'Alice');
+    $second = $this->drupalCreateUser(['access sitehealth'], 'Doe, John');
+    $this->drupalLogin($this->admin);
+    $this->drupalGet('/projects/add');
+    $props = $this->islandProps($this->getSession()->getPage()->getContent());
+    // The tags string of the core widget: with a comma in the name, label and
+    // ID are quoted together.
+    $tags = $first->getAccountName() . ' (' . $first->id() . '), "' . $second->getAccountName() . ' (' . $second->id() . ')"';
+    $response = $this->postIslandForm($props, [
+      'name[0][value]' => 'Zeta',
+      'base_url[0][value]' => 'https://zeta.example.com',
+      'members[target_id]' => $tags,
+    ], FALSE);
+    $project = $this->loadProject('Zeta');
+    $this->assertNotNull($project);
+    $this->assertSame(303, $response->getStatusCode());
+    $this->assertEqualsCanonicalizing([(int) $first->id(), (int) $second->id()], $project->getMemberIds());
   }
 
 }

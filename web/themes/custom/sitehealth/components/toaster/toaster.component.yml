@@ -1,0 +1,19 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Message toaster (shadcn/ui)
+status: experimental
+description: 'Shows the Drupal status messages of the page ([data-drupal-messages], also those added by htmx swaps or Drupal.Message) as sonner toasts and hides the inline markup. Errors and warnings stay until closed or until their message leaves the page. Place it once per page, outside #main, and render it with client:load.'
+props:
+  type: object
+  required:
+    - labels
+  properties:
+    labels:
+      type: object
+      title: Translated UI strings
+      properties:
+        notifications:
+          type: string
+          title: Accessible name of the toast region
+        close:
+          type: string
+          title: Accessible name of a close button

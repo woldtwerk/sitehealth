@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\File\FileUrlGeneratorInterface;
 use Drupal\Core\Routing\AdminContext;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
@@ -58,6 +59,7 @@ final class ShellBuilder implements TrustedCallbackInterface {
     private readonly AdminContext $adminContext,
     private readonly DataFetcher $dataFetcher,
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly FileUrlGeneratorInterface $fileUrlGenerator,
   ) {}
 
   /**
@@ -120,9 +122,11 @@ final class ShellBuilder implements TrustedCallbackInterface {
         'projectsBase' => $projectsUrl,
         // The "slug" in the URL is the project's entity ID.
         'projects' => array_map(
-          static fn (Project $project): array => [
+          fn (Project $project): array => [
             'slug' => (string) $project->id(),
             'name' => (string) $project->label(),
+            // The local copy of the favicon; the project is a cache dependency.
+            'icon' => ($uri = $project->getFaviconUri()) === NULL ? NULL : $this->fileUrlGenerator->generateString($uri),
           ],
           $this->projects->getProjects(),
         ),

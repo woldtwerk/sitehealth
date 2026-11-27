@@ -124,6 +124,9 @@ msgstr "Desktop-Prüfung"
 msgid "Audit every page for desktop as well as for mobile."
 msgstr "Jede Seite zusätzlich zu mobil auch für Desktop prüfen."
 
+msgid "Favicon"
+msgstr "Favicon"
+
 # src/Entity/ScanRun.php: fields
 msgid "Scan status"
 msgstr "Scan-Status"
@@ -201,3 +204,7 @@ msgstr "HTTP(S)-URL"
 
 msgid "The URL %value must be an absolute http or https address without user name, password or fragment."
 msgstr "Die URL %value muss eine absolute http- oder https-Adresse ohne Benutzername, Passwort und Fragment sein."
+
+# src/Plugin/QueueWorker/FaviconQueueWorker.php
+msgid "Project favicon"
+msgstr "Favicon des Projekts"

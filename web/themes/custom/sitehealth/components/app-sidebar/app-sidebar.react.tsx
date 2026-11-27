@@ -10,6 +10,7 @@ import {
 import {
 
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -63,7 +64,7 @@ interface Props {
   currentPath?: string
   homeUrl?: string
   projectsBase?: string
-  projects?: { slug: string, name: string }[]
+  projects?: { slug: string, name: string, icon?: string | null }[]
   /** Set for users who may create projects: shown when there are none. */
   addProjectUrl?: string
   groups?: NavGroup[]
@@ -293,6 +294,21 @@ function NavMenuItem({
   )
 }
 
+/** The project's favicon (a local copy); the globe without one or if it fails to load. */
+function ProjectIcon({ src }: { src?: string | null }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
+  // Under SSR the image can fail before hydration, so onError never fires.
+  useEffect(() => {
+    if (src && imgRef.current?.complete && imgRef.current.naturalWidth === 0) {
+      setFailedSrc(src)
+    }
+  }, [src])
+  return src && src !== failedSrc
+    ? <img ref={imgRef} src={src} alt="" width={16} height={16} className="size-4 rounded-sm" onError={() => setFailedSrc(src)} />
+    : <GlobeIcon className="size-4" />
+}
+
 /**
  * Lists the projects; choosing one opens the same section of that project.
  * Menu content is portaled to <body>, outside the boosted shell, so its links
@@ -308,7 +324,7 @@ function ProjectSwitcher({
 }: {
   labels: Props['labels']
   projects: NonNullable<Props['projects']>
-  project: { slug: string, name: string } | undefined
+  project: { slug: string, name: string, icon?: string | null } | undefined
   pathname: string
   base: string
   addProjectUrl?: string
@@ -328,7 +344,7 @@ function ProjectSwitcher({
       <DropdownMenuTrigger asChild>
         <SidebarMenuButton size="lg" aria-label={labels.switchProject} tooltip={labels.switchProject}>
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground">
-            <GlobeIcon className="size-4" />
+            <ProjectIcon src={project?.icon} />
           </span>
           <span className="truncate font-medium">{project?.name ?? labels.selectProject}</span>
           <ChevronsUpDownIcon className="ml-auto size-4" />
@@ -355,6 +371,7 @@ function ProjectSwitcher({
               href={target(candidate.slug)}
               aria-current={candidate.slug === project?.slug ? 'true' : undefined}
             >
+              <ProjectIcon src={candidate.icon} />
               <span className="truncate">{candidate.name}</span>
               {candidate.slug === project?.slug && <CheckIcon className="ml-auto" />}
             </NavLink>

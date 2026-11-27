@@ -263,3 +263,11 @@ function _sitehealth_core_column(string $type, string $description, array $overr
 function _sitehealth_core_score(): array {
   return ['precision' => 5, 'scale' => 2, 'not null' => FALSE];
 }
+
+/**
+ * Installs the favicon base field of projects.
+ */
+function sitehealth_core_update_11001(): void {
+  $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('sitehealth_project')['favicon'];
+  \Drupal::entityDefinitionUpdateManager()->installFieldStorageDefinition('favicon', 'sitehealth_project', 'sitehealth_core', $definition);
+}

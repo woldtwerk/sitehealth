@@ -8,6 +8,8 @@ use Drupal\Core\Database\Connection;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\sitehealth_core\Entity\Project;
+use Drupal\sitehealth_core\Favicon\FaviconStore;
 
 /**
  * Removes what hangs off a project or a scan run when it is deleted.
@@ -25,6 +27,7 @@ final class CleanupHooks {
   public function __construct(
     private readonly Connection $database,
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly FaviconStore $faviconStore,
   ) {}
 
   /**
@@ -32,11 +35,14 @@ final class CleanupHooks {
    *
    * The scan runs go through the entity storage in chunks, so their own
    * delete hook removes their page results and links; the other rows go in
-   * one DELETE per table by project ID.
+   * one DELETE per table by project ID. The favicon file is removed too.
    */
   #[Hook('sitehealth_project_delete')]
   public function projectDelete(EntityInterface $project): void {
     $project_id = (int) $project->id();
+    if ($project instanceof Project) {
+      $this->faviconStore->delete($project);
+    }
     $storage = $this->entityTypeManager->getStorage('sitehealth_scan_run');
     do {
       // Internal cleanup of an already deleted project: no user is involved,

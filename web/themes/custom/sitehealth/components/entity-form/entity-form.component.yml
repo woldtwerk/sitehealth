@@ -1,0 +1,127 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Entity form (shadcn/ui)
+status: experimental
+description: 'A Form API form rendered with shadcn/ui fields and checked with Zod in the browser. Drupal builds the form and handles the submission; the island only renders the props and posts the form through htmx. Render it with client:load: submit is disabled until the island has hydrated.'
+props:
+  type: object
+  required:
+    - action
+    - submit
+    - fields
+    - labels
+  properties:
+    action:
+      type: string
+      format: uri-reference
+      title: Form action
+    target:
+      type: string
+      title: htmx target selector
+    swap:
+      type: string
+      title: htmx swap style
+    hidden:
+      type: array
+      title: Hidden inputs (form_build_id, form_token, form_id)
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+          value:
+            type: string
+    submit:
+      type: object
+      title: Primary action button
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+          description: Value sent with the request and text of the button.
+    fields:
+      type: array
+      title: Fields in form order
+      items:
+        type: object
+        required:
+          - kind
+          - name
+          - id
+          - label
+        properties:
+          kind:
+            type: string
+            enum: [text, url, number, textarea, select, checkbox, tags]
+          name:
+            type: string
+            description: Native form field name, sent as it is.
+          id:
+            type: string
+          label:
+            type: string
+          description:
+            type: string
+          required:
+            type: boolean
+          value:
+            type: [string, boolean]
+            description: 'A boolean for checkbox, a string for every other kind (tags: the Drupal tags string).'
+          errors:
+            type: [string, 'null']
+            description: Server side error of the previous submission.
+          maxLength:
+            type: [integer, 'null']
+          rows:
+            type: integer
+          min:
+            type: [number, 'null']
+          max:
+            type: [number, 'null']
+          step:
+            type: [number, string, 'null']
+          options:
+            type: array
+            items:
+              type: object
+              properties:
+                value:
+                  type: string
+                label:
+                  type: string
+          returnValue:
+            type: string
+            description: Value a checked checkbox sends.
+          autocompleteUrl:
+            type: string
+            format: uri-reference
+            description: Entity autocomplete endpoint of a tags field; the island appends q.
+    delete:
+      type: [object, 'null']
+      title: Delete link
+      description: Link to the delete confirmation, null if there is none.
+      properties:
+        url:
+          type: string
+          format: uri-reference
+        label:
+          type: string
+    labels:
+      type: object
+      title: Translated UI strings
+      description: '@label, @max and @min are filled in by the island.'
+      properties:
+        required:
+          type: string
+        tooLong:
+          type: string
+        invalidUrl:
+          type: string
+        range:
+          type: string
+        saving:
+          type: string
+        noResults:
+          type: string
+        remove:
+          type: string

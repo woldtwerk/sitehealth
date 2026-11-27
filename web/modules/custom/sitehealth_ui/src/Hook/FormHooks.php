@@ -10,12 +10,15 @@ use Drupal\Core\Entity\ContentEntityForm;
 use Drupal\Core\Entity\EntityFormInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\Render\BubbleableMetadata;
+use Drupal\Core\Render\Element;
 use Drupal\Core\Render\ElementInfoManagerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Security\TrustedCallbackInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
+use Drupal\sitehealth_ui\Form\FormIslandProps;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
@@ -65,7 +68,7 @@ final class FormHooks implements TrustedCallbackInterface {
    * {@inheritdoc}
    */
   public static function trustedCallbacks(): array {
-    return ['afterBuild', 'afterSave', 'enableRedirect'];
+    return ['afterBuild', 'afterSave', 'enableRedirect', 'renderIsland'];
   }
 
   /**
@@ -96,9 +99,14 @@ final class FormHooks implements TrustedCallbackInterface {
     $attributes['class'] = [...$classes, 'drupal-admin'];
     $form['#attributes'] = $attributes;
     $form['sitehealth_header'] = ['#weight' => -100] + $this->header($formObject);
+    $saves = in_array($formObject->getOperation(), ['add', 'edit'], TRUE);
+    if ($saves) {
+      // The island renders the form from its processed elements (props).
+      $preRender = is_array($form['#pre_render'] ?? NULL) ? $form['#pre_render'] : [];
+      $form['#pre_render'] = [...$preRender, [self::class, 'renderIsland']];
+    }
     // The delete form (a confirm form) redirects to the list by itself.
     $actions = $form['actions'] ?? NULL;
-    $saves = in_array($formObject->getOperation(), ['add', 'edit'], TRUE);
     if ($saves && is_array($actions) && is_array($actions['submit'] ?? NULL)) {
       $submit = is_array($actions['submit']['#submit'] ?? NULL) ? $actions['submit']['#submit'] : [];
       $actions['submit']['#submit'] = [...$submit, [self::class, 'afterSave']];
@@ -225,6 +233,63 @@ final class FormHooks implements TrustedCallbackInterface {
       $form['form_build_id'] = $buildId;
     }
     return $form;
+  }
+
+  /**
+   * Pre-render callback of add and edit: the island replaces the form markup.
+   *
+   * Runs after the errors of a failed submit were set on the elements, so the
+   * props carry them and the user's input. The page header, `#cache` and
+   * `#attached` (the form action placeholder) are kept.
+   *
+   * @param array<mixed> $form
+   *   The form, processed.
+   *
+   * @return array<mixed>
+   *   The header and the island.
+   */
+  public static function renderIsland(array $form): array {
+    // The island's delete link is a plain link: core's dialog library, which
+    // the element attaches, is not needed.
+    $actions = $form['actions'] ?? NULL;
+    if (is_array($actions) && is_array($actions['delete'] ?? NULL)) {
+      unset($actions['delete']['#attached']);
+      $form['actions'] = $actions;
+    }
+    $build = [
+      '#type' => 'container',
+      'header' => $form['sitehealth_header'] ?? [],
+      'island' => [
+        '#type' => 'component',
+        '#component' => 'sitehealth:entity-form',
+        '#props' => FormIslandProps::fromForm($form),
+        '#attributes' => ['client:load' => TRUE],
+      ],
+    ];
+    // The form token is a lazy builder placeholder attached to its element,
+    // which is not rendered: bubble what all elements carry to the island.
+    self::collectMetadata($form, BubbleableMetadata::createFromRenderArray($form))->applyTo($build);
+    return $build;
+  }
+
+  /**
+   * Merges the #cache and #attached of all descendants into the metadata.
+   *
+   * @param array<mixed> $element
+   *   The element.
+   * @param \Drupal\Core\Render\BubbleableMetadata $metadata
+   *   The metadata collected so far.
+   *
+   * @return \Drupal\Core\Render\BubbleableMetadata
+   *   The merged metadata (merge() returns a new object).
+   */
+  private static function collectMetadata(array $element, BubbleableMetadata $metadata): BubbleableMetadata {
+    foreach ($element as $key => $child) {
+      if (is_string($key) && !Element::property($key) && is_array($child)) {
+        $metadata = self::collectMetadata($child, $metadata->merge(BubbleableMetadata::createFromRenderArray($child)));
+      }
+    }
+    return $metadata;
   }
 
   /**

@@ -58,6 +58,11 @@ export const bundle = [
   'lucide-react',
   'sonner',
   'tailwind-merge',
+  // Entity form: react-hook-form, its Zod resolver (and @standard-schema/utils) and zod.
+  '@hookform',
+  '@standard-schema',
+  'react-hook-form',
+  'zod',
 ]
 
 const SERVER_EXPORTS = `

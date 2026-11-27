@@ -114,6 +114,22 @@ final class ShellHooks {
       ],
       'admin' => !$isApp,
       'messages' => ['#type' => 'status_messages'],
+      // Shows the messages as toasts. The same for every user.
+      'toaster' => [
+        '#type' => 'component',
+        '#component' => 'sitehealth:toaster',
+        '#attributes' => ['client:load' => TRUE],
+        '#props' => [
+          'labels' => [
+            'notifications' => (string) $this->t('Notifications'),
+            'close' => (string) $this->t('Close notification'),
+          ],
+        ],
+        '#cache' => [
+          'keys' => ['sitehealth_ui', 'toaster'],
+          'contexts' => ['languages:language_interface'],
+        ],
+      ],
       'labels' => ['toggleSidebar' => (string) $this->t('Toggle sidebar')],
     ];
 

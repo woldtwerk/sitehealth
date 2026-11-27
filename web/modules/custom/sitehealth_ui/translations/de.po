@@ -108,6 +108,12 @@ msgstr "Hier erscheinen bald alle Scans dieses Projekts."
 msgid "Toggle sidebar"
 msgstr "Seitenleiste umschalten"
 
+msgid "Notifications"
+msgstr "Benachrichtigungen"
+
+msgid "Close notification"
+msgstr "Benachrichtigung schließen"
+
 msgid "Navigation"
 msgstr "Navigation"
 
@@ -140,3 +146,26 @@ msgstr "Projekt %label angelegt."
 
 msgid "Saved project %label."
 msgstr "Projekt %label gespeichert."
+
+# src/Form/FormIslandProps.php (messages of the form island; the island fills in
+# @label, @max and @min)
+msgid "@label is required."
+msgstr "@label ist erforderlich."
+
+msgid "@label can have at most @max characters."
+msgstr "@label darf höchstens @max Zeichen lang sein."
+
+msgid "Enter a valid http or https URL."
+msgstr "Gib eine gültige http- oder https-URL ein."
+
+msgid "@label must be between @min and @max."
+msgstr "@label muss zwischen @min und @max liegen."
+
+msgid "Saving…"
+msgstr "Speichern …"
+
+msgid "No matches"
+msgstr "Keine Treffer"
+
+msgid "Remove @label"
+msgstr "@label entfernen"
