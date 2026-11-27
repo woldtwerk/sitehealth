@@ -1,0 +1,1167 @@
+/*
+ * Drupal's admin markup (forms, tables, tabs, pagers, ...) in the shadcn look.
+ *
+ * Imported by tailwind.css. Everything is scoped to `.drupal-admin`, the
+ * wrapper page.html.twig puts around the content of admin routes, so app pages
+ * and islands are untouched. The rules are deliberately NOT in a CSS layer:
+ * core's own stylesheets (system.base, tabledrag, dropbutton, vertical-tabs,
+ * ...) are unlayered, and unlayered rules always beat layered ones; the
+ * `.drupal-admin` prefix is what wins the specificity fight against them.
+ * Colors come from the shadcn tokens (:root / .dark), so dark mode follows.
+ * Messages are styled for all of #main (the shell prints them there).
+ */
+
+/* Base typography: Preflight resets headings, lists and links. */
+.drupal-admin {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color-scheme: light;
+}
+
+.drupal-admin h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 2rem;
+  letter-spacing: -0.025em;
+}
+
+.drupal-admin h2 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.drupal-admin h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.drupal-admin h4 {
+  margin: 1rem 0 0.5rem;
+  font-weight: 600;
+}
+
+.drupal-admin p {
+  margin: 0 0 0.75rem;
+}
+
+.drupal-admin :is(ul, ol):not([class]) {
+  padding-left: 1.5rem;
+  margin: 0.5rem 0 0.75rem;
+  list-style: revert;
+}
+
+.drupal-admin a:not([class]),
+.drupal-admin td a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.drupal-admin a:not([class]):hover {
+  text-decoration-thickness: 2px;
+}
+
+.drupal-admin code,
+.drupal-admin pre {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+}
+
+.drupal-admin hr {
+  margin: 1.5rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.drupal-admin .clearfix::after {
+  display: table;
+  clear: both;
+  content: '';
+}
+
+/* Form items. */
+.drupal-admin .form-item,
+.drupal-admin .form-wrapper {
+  margin: 1rem 0;
+}
+
+.drupal-admin .form-item .form-item {
+  margin: 0.5rem 0;
+}
+
+.drupal-admin label,
+.drupal-admin .form-item__label,
+.drupal-admin legend {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* Checkboxes and radios: a row of control and label. The control sits on the
+   first line of the label (a 1rem box on a 1.5rem line), long labels wrap
+   beside it, a description goes below the label. */
+.drupal-admin :is(.form-type-checkbox, .form-type-radio) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: flex-start;
+}
+
+.drupal-admin :is(.form-type-checkbox, .form-type-radio) > input {
+  flex: none;
+  margin-top: 0.25rem;
+}
+
+.drupal-admin :is(.form-type-checkbox, .form-type-radio) > label,
+.drupal-admin label.option {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+}
+
+.drupal-admin :is(.form-type-checkbox, .form-type-radio) > :is(.description, .form-item__description) {
+  flex: 0 0 100%;
+  padding-left: 1.5rem;
+  margin-top: 0.125rem;
+}
+
+.drupal-admin .form-required::after {
+  display: inline;
+  width: auto;
+  height: auto;
+  margin-left: 0.25rem;
+  color: var(--destructive);
+  content: '*';
+  background: none;
+}
+
+.drupal-admin .description,
+.drupal-admin .form-item__description {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+.drupal-admin .form-item--error-message,
+.drupal-admin .form-item__error-message {
+  margin-top: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--destructive);
+}
+
+/* Text inputs, selects, textareas. */
+.drupal-admin :is(
+    input:not([type='checkbox'], [type='radio'], [type='submit'], [type='button'], [type='image'], [type='file'], [type='range'], [type='color'], [type='hidden'], [type='reset']),
+    select,
+    textarea
+  ) {
+  display: block;
+  width: 100%;
+  max-width: 40rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background-color: transparent;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  outline: none;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  transition:
+    color 150ms,
+    box-shadow 150ms;
+}
+
+.drupal-admin :is(input, select, textarea):focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.drupal-admin :is(input, select, textarea):disabled,
+.drupal-admin :is(input, select, textarea)[readonly] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.drupal-admin :is(input, select, textarea).error {
+  border-color: var(--destructive);
+}
+
+.drupal-admin textarea {
+  max-width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.drupal-admin select:not([multiple]) {
+  padding-right: 2rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+}
+
+.drupal-admin select[multiple] {
+  padding: 0.25rem;
+}
+
+/* Native browser colors do not follow the theme: tell the browser which scheme
+   the page is in (scrollbars, date pickers, file inputs, ...) and draw
+   checkboxes and radios ourselves, in the shadcn look. */
+.dark .drupal-admin {
+  color-scheme: dark;
+}
+
+.drupal-admin input[type='checkbox'],
+.drupal-admin input[type='radio'] {
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -0.1875rem;
+  appearance: none;
+  cursor: pointer;
+  background-color: transparent;
+
+  /* WCAG 1.4.11: the unchecked box needs 3:1 against the page. */
+  border: 1px solid var(--muted-foreground);
+  border-radius: 0.25rem;
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 5%);
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+
+.drupal-admin input[type='radio'] {
+  border-radius: 50%;
+}
+
+.drupal-admin input[type='checkbox']:checked,
+.drupal-admin input[type='radio']:checked,
+.drupal-admin input[type='checkbox']:indeterminate {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.drupal-admin input[type='checkbox']:checked::after {
+  width: 0.3125rem;
+  height: 0.5625rem;
+  margin-top: -0.0625rem;
+  content: '';
+  border: solid var(--primary-foreground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.drupal-admin input[type='checkbox']:indeterminate::after {
+  width: 0.5rem;
+  height: 2px;
+  content: '';
+  background: var(--primary-foreground);
+}
+
+.drupal-admin input[type='radio']:checked::after {
+  width: 0.375rem;
+  height: 0.375rem;
+  content: '';
+  background: var(--primary-foreground);
+  border-radius: 50%;
+}
+
+.drupal-admin input[type='checkbox']:focus-visible,
+.drupal-admin input[type='radio']:focus-visible {
+  border-color: var(--ring);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.drupal-admin input[type='checkbox']:disabled,
+.drupal-admin input[type='radio']:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.drupal-admin input[type='file'] {
+  max-width: 100%;
+  font: inherit;
+}
+
+.drupal-admin .container-inline,
+.drupal-admin .form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.drupal-admin .container-inline :is(input, select):not([type='checkbox'], [type='radio']) {
+  width: auto;
+}
+
+.drupal-admin .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1.5rem 0 0;
+}
+
+/* Buttons. */
+.drupal-admin .button,
+.drupal-admin :is(input, button)[type='submit'],
+.drupal-admin input[type='button'] {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--secondary-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
+}
+
+.drupal-admin .button:hover,
+.drupal-admin :is(input, button)[type='submit']:hover,
+.drupal-admin input[type='button']:hover {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.drupal-admin .button:focus-visible,
+.drupal-admin :is(input, button)[type='submit']:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.drupal-admin .button--primary,
+.drupal-admin .button-action,
+.drupal-admin .form-actions :is(input, button)[type='submit']:first-child {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+.drupal-admin .button--primary:hover,
+.drupal-admin .button-action:hover,
+.drupal-admin .form-actions :is(input, button)[type='submit']:first-child:hover {
+  color: var(--primary-foreground);
+  background: color-mix(in oklab, var(--primary) 90%, transparent);
+}
+
+.drupal-admin .button--danger,
+.drupal-admin .button.danger {
+  color: #fff;
+  background: var(--destructive);
+  border-color: transparent;
+}
+
+.drupal-admin .button--danger:hover,
+.drupal-admin .button.danger:hover {
+  color: #fff;
+  background: color-mix(in oklab, var(--destructive) 90%, transparent);
+}
+
+.drupal-admin .button--small {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.drupal-admin .button.is-disabled,
+.drupal-admin .button:disabled,
+.drupal-admin :is(input, button)[type='submit']:disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+.drupal-admin a.action-link,
+.drupal-admin .link,
+.drupal-admin button.link {
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+/* Fieldsets and details. */
+.drupal-admin fieldset {
+  min-width: 0;
+  padding: 0.75rem 1rem 1rem;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin legend {
+  padding: 0 0.5rem;
+  margin-bottom: 0;
+}
+
+.drupal-admin fieldset > .fieldset-wrapper,
+.drupal-admin fieldset > .form-item:first-of-type {
+  margin-top: 0.25rem;
+}
+
+.drupal-admin details {
+  margin: 1rem 0;
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin details > summary {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.625rem 1rem;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin details > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron instead of the browser's triangle: points right, down when open. */
+.drupal-admin details > summary::before {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin: 0 0.125rem 0 0.0625rem;
+  content: '';
+  border: solid var(--muted-foreground);
+  border-width: 0 2px 2px 0;
+  transition: transform 150ms;
+  transform: rotate(-45deg);
+}
+
+.drupal-admin details[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.drupal-admin details > summary:hover {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.drupal-admin details > summary:hover::before {
+  border-color: currentcolor;
+}
+
+.drupal-admin details > summary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.drupal-admin details[open] > summary {
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+/* The content lines up with the summary text's box: same inline padding,
+   room at the bottom. Long descriptions and code wrap instead of leaving the
+   box. Details without core's .details-wrapper get it as a margin. */
+.drupal-admin details > .details-wrapper {
+  padding: 0.75rem 1rem 1rem;
+}
+
+.drupal-admin details > :not(summary, .details-wrapper) {
+  margin-inline: 1rem;
+}
+
+.drupal-admin details > :not(summary):last-child {
+  margin-bottom: 1rem;
+}
+
+.drupal-admin :is(details, fieldset) :is(.description, .form-item__description, .details-wrapper) {
+  overflow-wrap: anywhere;
+}
+
+.drupal-admin :is(.description, .form-item__description, li) code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.drupal-admin :is(details, fieldset) :is(input, select, textarea) {
+  max-width: 100%;
+}
+
+.drupal-admin details details {
+  background: transparent;
+}
+
+/* Vertical tabs. */
+.drupal-admin .vertical-tabs {
+  display: flex;
+  margin: 1rem 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin .vertical-tabs__menu {
+  flex: none;
+  float: none;
+  width: 14rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  background: var(--muted);
+  border-right: 1px solid var(--border);
+}
+
+.drupal-admin .vertical-tabs__menu-item {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.drupal-admin .vertical-tabs__menu-item a {
+  display: block;
+  padding: 0.625rem 0.875rem;
+  text-decoration: none;
+}
+
+.drupal-admin .vertical-tabs__menu-item strong {
+  font-weight: 500;
+}
+
+.drupal-admin .vertical-tabs__menu-item.is-selected {
+  background: var(--background);
+}
+
+.drupal-admin .vertical-tabs__menu-item.is-selected strong {
+  font-weight: 600;
+}
+
+.drupal-admin .vertical-tabs__menu-item-summary {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.drupal-admin .vertical-tabs__panes {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.drupal-admin .vertical-tabs__pane {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.drupal-admin .vertical-tabs__pane > summary {
+  display: none;
+}
+
+.drupal-admin .vertical-tabs__pane > .details-wrapper {
+  padding: 1rem;
+}
+
+@media (width <= 40rem) {
+  .drupal-admin .vertical-tabs {
+    flex-direction: column;
+  }
+
+  .drupal-admin .vertical-tabs__menu {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* Tables. */
+.drupal-admin table {
+  width: 100%;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+.drupal-admin caption {
+  padding-bottom: 0.5rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.drupal-admin th {
+  height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.drupal-admin th a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.drupal-admin th.is-active a,
+.drupal-admin th a:hover {
+  color: var(--foreground);
+}
+
+.drupal-admin td {
+  padding: 0.625rem 0.75rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.drupal-admin tbody tr:hover {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+
+.drupal-admin tr.color-success {
+  background: color-mix(in oklab, #16a34a 10%, transparent);
+}
+
+.drupal-admin tr.color-warning {
+  background: color-mix(in oklab, #f59e0b 12%, transparent);
+}
+
+.drupal-admin tr.color-error {
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+}
+
+/* tableheader.js clones the header into a fixed table at the top of the viewport:
+   keep it below the sticky app header (3.5rem). */
+.drupal-admin table.sticky-header {
+  top: 3.5rem !important;
+  z-index: 5;
+  background: var(--background);
+}
+
+.drupal-admin table td .form-item,
+.drupal-admin table td .form-wrapper {
+  margin: 0;
+}
+
+.drupal-admin table td :is(input, select):not([type='checkbox'], [type='radio']) {
+  max-width: 14rem;
+}
+
+/* Core hides table headers with .visually-hidden, which the theme keeps in a
+   CSS layer (see libraries-override): the th rules above are unlayered and
+   would win, giving the hidden header a height, padding and a border. Hidden
+   stays hidden. */
+.drupal-admin .visually-hidden:not(:focus, :active, :focus-within) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+
+/* Core's admin stylesheet colors text for a white page (#1d1d1d, #5c5c5b,
+   #666): follow the theme tokens, in both modes. #main outranks core's
+   selectors, which are one class and one element. */
+#main .drupal-admin :is(.system-modules, .system-modules-uninstall) label {
+  color: var(--foreground);
+}
+
+#main .drupal-admin :is(.admin-requirements, .admin-required, .system-modules details, .system-modules td details a) {
+  color: var(--muted-foreground);
+}
+
+#main .drupal-admin .system-modules details > summary:hover {
+  color: var(--foreground);
+}
+
+/* Modules list and uninstall: a table of checkbox, name, description. */
+.drupal-admin .table-filter {
+  margin: 0 0 1rem;
+}
+
+.drupal-admin .table-filter .form-item {
+  margin: 0;
+}
+
+.drupal-admin .table-filter input {
+  max-width: 24rem;
+}
+
+#main .drupal-admin :is(.system-modules, .system-modules-uninstall) td {
+  padding: 0.625rem 0.75rem;
+  vertical-align: top;
+}
+
+#main .drupal-admin :is(.system-modules, .system-modules-uninstall) td.checkbox {
+  width: 2.5rem;
+  min-width: 0;
+  padding-right: 0;
+  margin: 0;
+}
+
+#main .drupal-admin :is(.system-modules, .system-modules-uninstall) td.module {
+  width: 16rem;
+}
+
+/* One line height for the name, the description summary and the checkbox
+   (1.5rem), so a row's first lines line up. */
+#main .drupal-admin :is(.system-modules, .system-modules-uninstall) :is(label, details > summary) {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+}
+
+#main .drupal-admin .system-modules label {
+  font-weight: 500;
+}
+
+#main .drupal-admin .system-modules td details {
+  margin: 0;
+  background: transparent;
+  border: 0;
+}
+
+#main .drupal-admin .system-modules td details > summary {
+  padding: 0;
+  font-weight: 400;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+#main .drupal-admin .system-modules td details > .details-wrapper {
+  padding: 0.5rem 0 0 1.125rem;
+}
+
+#main .drupal-admin .system-modules .requirements {
+  max-width: none;
+  padding: 0;
+}
+
+.drupal-admin .system-modules .admin-requirements {
+  font-size: 0.8125rem;
+}
+
+/* The submit buttons stay in reach of a long list. */
+.drupal-admin :is(.system-modules, .system-modules-uninstall) > .form-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 0.75rem 0;
+  margin: 0;
+  background: var(--background);
+  border-top: 1px solid var(--border);
+}
+
+/* Drag and drop (tabledrag.js). */
+.drupal-admin .tabledrag-handle {
+  cursor: move;
+}
+
+.dark .drupal-admin .tabledrag-handle::after {
+  filter: invert(0.8);
+}
+
+.drupal-admin tr.drag {
+  background: var(--accent);
+}
+
+.drupal-admin tr.drag-previous {
+  background: color-mix(in oklab, var(--accent) 60%, transparent);
+}
+
+.drupal-admin .tabledrag-toggle-weight-wrapper {
+  text-align: right;
+}
+
+.drupal-admin .tabledrag-changed {
+  color: var(--destructive);
+}
+
+.drupal-admin .tabledrag-changed-warning {
+  margin-bottom: 0.75rem;
+}
+
+/* Local tasks (tabs) in the shadcn Tabs look, local actions as buttons. */
+.drupal-admin ul.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  align-items: center;
+  padding: 3px;
+  margin: 0 0 1.25rem;
+  list-style: none;
+  background: var(--muted);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin ul.tabs.secondary {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0;
+  margin-top: -0.5rem;
+  background: transparent;
+}
+
+.drupal-admin ul.tabs li {
+  margin: 0;
+}
+
+.drupal-admin ul.tabs a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--radius-md);
+}
+
+.drupal-admin ul.tabs a:hover {
+  color: var(--foreground);
+}
+
+/* The active tab's pill is a pseudo-element: it carries the view-transition
+   name, so it morphs between tabs while the labels stay crisp. The name must be
+   unique on the page: one per list (primary, secondary). */
+.drupal-admin ul.tabs li > a {
+  position: relative;
+  isolation: isolate;
+}
+
+.drupal-admin ul.tabs li.is-active > a {
+  color: var(--foreground);
+}
+
+.drupal-admin ul.tabs li.is-active > a::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: var(--background);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 8%);
+}
+
+.dark .drupal-admin ul.tabs li.is-active > a::before {
+  background: var(--input);
+}
+
+.drupal-admin ul.tabs.primary li.is-active > a::before {
+  view-transition-name: active-tab;
+}
+
+.drupal-admin ul.tabs.secondary li.is-active > a::before {
+  view-transition-name: active-subtab;
+}
+
+.drupal-admin ul.action-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+
+.drupal-admin ul.action-links li {
+  margin: 0;
+}
+
+/* Pager. */
+.drupal-admin .pager__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: center;
+  padding: 0;
+  margin: 1.5rem 0;
+  list-style: none;
+}
+
+.drupal-admin .pager__item > a,
+.drupal-admin .pager__item.is-active {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.drupal-admin .pager__item > a:hover {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.drupal-admin .pager__item.is-active {
+  font-weight: 500;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+.drupal-admin .pager__item--ellipsis {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.25rem;
+}
+
+/* Status messages (printed by the shell above the page content). */
+#main .messages {
+  padding: 0.75rem 1rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
+
+#main .messages ul {
+  padding-left: 1.25rem;
+  margin: 0;
+  list-style: disc;
+}
+
+#main .messages--status {
+  border-left-color: #16a34a;
+}
+
+#main .messages--warning {
+  border-left-color: #f59e0b;
+}
+
+#main .messages--error {
+  background: color-mix(in oklab, var(--destructive) 8%, var(--card));
+  border-left-color: var(--destructive);
+}
+
+#main .messages a {
+  text-decoration: underline;
+}
+
+/* Operations dropbutton (core's dropbutton.css gives the structure). */
+.drupal-admin .dropbutton-wrapper .dropbutton-widget {
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.drupal-admin .dropbutton .dropbutton-action > :is(a, input, button) {
+  min-height: 0;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: inherit;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+}
+
+.drupal-admin .dropbutton .dropbutton-action > :is(a, input, button):hover {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.drupal-admin .dropbutton-multiple .dropbutton-action {
+  border-color: var(--border);
+}
+
+.drupal-admin .dropbutton-toggle {
+  border-left: 1px solid var(--border);
+}
+
+.drupal-admin .dropbutton-toggle button {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.drupal-admin .dropbutton-arrow {
+  border-top-color: currentcolor;
+}
+
+.drupal-admin .dropbutton-multiple.open .dropbutton-widget {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+/* Filters (views exposed forms). */
+.drupal-admin .views-exposed-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  padding: 1rem;
+  margin: 0 0 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin .views-exposed-form .form-item,
+.drupal-admin .views-exposed-form .form-actions {
+  margin: 0;
+}
+
+.drupal-admin .views-exposed-form :is(input, select):not([type='checkbox'], [type='radio']) {
+  width: auto;
+  min-width: 10rem;
+}
+
+/* Admin overview pages (/admin/config, /admin/structure, ...): panels in columns. */
+.drupal-admin .clearfix:has(> .layout-column) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1rem;
+}
+
+.drupal-admin .clearfix:has(> .layout-column)::after {
+  display: none;
+}
+
+.drupal-admin .compact-link {
+  grid-column: 1 / -1;
+  margin: 0 0 1rem;
+  font-size: 0.8125rem;
+}
+
+.drupal-admin .compact-link a {
+  color: var(--muted-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.drupal-admin .layout-column {
+  float: none;
+  width: auto;
+  min-width: 0;
+}
+
+@media (width <= 48rem) {
+  .drupal-admin .clearfix:has(> .layout-column) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.drupal-admin .panel {
+  padding: 1rem;
+  margin: 0 0 1rem;
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.drupal-admin .panel__title {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.drupal-admin .list-group {
+  margin: 0;
+}
+
+.drupal-admin .list-group__link {
+  margin-top: 0.625rem;
+  font-weight: 500;
+}
+
+.drupal-admin .list-group__link:first-child {
+  margin-top: 0;
+}
+
+.drupal-admin .list-group__link a {
+  text-decoration: none;
+}
+
+.drupal-admin .list-group__link a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.drupal-admin .list-group__description {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted-foreground);
+}
+
+/* jQuery UI dialogs (Drupal modal/off-canvas dialogs). */
+.ui-dialog {
+  overflow: hidden;
+  color: var(--popover-foreground);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 25%);
+}
+
+.ui-dialog .ui-dialog-titlebar {
+  padding: 0.75rem 1rem;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ui-dialog .ui-dialog-content {
+  padding: 1rem;
+  color: inherit;
+  background: transparent;
+}
+
+.ui-dialog .ui-widget-content,
+.ui-dialog .ui-dialog-title {
+  color: inherit;
+}
+
+.ui-dialog .ui-dialog-titlebar-close {
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.ui-dialog .ui-dialog-buttonpane {
+  background: transparent;
+  border-top: 1px solid var(--border);
+}
+
+.ui-widget-overlay {
+  background: rgb(0 0 0 / 50%);
+  opacity: 1;
+}

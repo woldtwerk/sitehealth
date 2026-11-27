@@ -1,0 +1,16 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Signup dialog (shadcn/ui)
+status: experimental
+description: 'A shadcn/ui dialog with a small form: portal, focus trap, Esc to close and useId() label wiring. Render it with client:load.'
+props:
+  type: object
+  properties:
+    trigger_label:
+      type: string
+      title: Trigger label
+    title:
+      type: string
+      title: Dialog title
+slots:
+  default:
+    title: Description

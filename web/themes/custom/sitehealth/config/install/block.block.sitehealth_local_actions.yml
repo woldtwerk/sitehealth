@@ -1,0 +1,16 @@
+langcode: en
+status: true
+dependencies:
+  theme:
+    - sitehealth
+id: sitehealth_local_actions
+theme: sitehealth
+region: content
+weight: -10
+plugin: local_actions_block
+settings:
+  id: local_actions_block
+  label: Primäre Verwaltungsaktionen
+  label_display: '0'
+  provider: core
+visibility: { }

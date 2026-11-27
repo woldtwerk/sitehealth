@@ -1,0 +1,9 @@
+{
+  // Editor/LSP view of the theme's React sources. No compiler options of its
+  // own (and so no "@/" path alias): with exactly sdc_islands_react's, the
+  // asset pipeline builds the islands in the same run as
+  // js/client.react.tsx, so they share one React.
+  "extends": "../../../modules/custom/sdc_islands/modules/sdc_islands_react/tsconfig.json",
+  "include": ["../../../../globals.d.ts", "components/**/*.tsx", "ui/**/*.tsx", "lib/**/*.ts", "lib/**/*.tsx"],
+  "exclude": ["node_modules"]
+}

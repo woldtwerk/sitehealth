@@ -1,0 +1,10 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Content tabs (shadcn/ui)
+status: experimental
+description: 'shadcn/ui tabs with an accordion and cards. All panels are in the server HTML, so the content is readable before hydration. Render it with client:visible.'
+props:
+  type: object
+  properties: {}
+slots:
+  overview:
+    title: Overview

@@ -1,0 +1,23 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Feature card (shadcn/ui)
+status: experimental
+description: 'A shadcn/ui card with a badge and a link button. Meant to be rendered without a client directive: server HTML only, no JavaScript.'
+props:
+  type: object
+  properties:
+    title:
+      type: string
+      title: Title
+    badge:
+      type: string
+      title: Badge
+    href:
+      type: string
+      format: uri-reference
+      title: Link URL
+    cta:
+      type: string
+      title: Link text
+slots:
+  default:
+    title: Body

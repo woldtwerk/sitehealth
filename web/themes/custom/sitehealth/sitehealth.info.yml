@@ -1,0 +1,22 @@
+name: Sitehealth
+type: theme
+description: 'Sitehealth theme: shadcn/ui components (React 19, Radix, Tailwind 4) as server-rendered React SDC islands of sdc_islands_react.'
+core_version_requirement: ^11.3
+base theme: false
+libraries:
+  - sitehealth/global
+regions:
+  header: Header
+  content: Content
+  footer: Footer
+dependencies:
+  - sdc_islands:sdc_islands_react
+  - sdc_islands:sdc_islands_virtual_template
+libraries-override:
+  # Tailwind provides .hidden and .invisible as (layered) utilities; core's
+  # unlayered .hidden would beat them. .visually-hidden is re-added in a layer
+  # in css/tailwind.css.
+  system/base:
+    css:
+      component:
+        css/components/hidden.module.css: false

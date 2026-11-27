@@ -1,0 +1,12 @@
+{#
+/**
+ * @file
+ * Theme override for the local actions block: the list items of
+ * menu-local-action.html.twig need their <ul> (core prints them bare).
+ */
+#}
+{% if content %}
+  <div{{ attributes }}>
+    <ul class="action-links">{{ content }}</ul>
+  </div>
+{% endif %}

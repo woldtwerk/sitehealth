@@ -1,0 +1,7 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Color mode toggle (shadcn/ui)
+status: experimental
+description: 'Toggles the dark class on <html> and remembers the choice in localStorage. Render it with client:load.'
+props:
+  type: object
+  properties: {}

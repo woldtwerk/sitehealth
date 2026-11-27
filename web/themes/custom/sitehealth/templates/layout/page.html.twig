@@ -1,0 +1,85 @@
+{#
+/**
+ * @file
+ * Theme override to display a single page.
+ *
+ * App pages (sitehealth_shell is set by sitehealth_ui's ShellHooks): the app
+ * shell. Everything else keeps the plain layout below.
+ *
+ * Shell constraints (see the theme README):
+ * - <main id="main"> is plain server HTML. It must never be inside a React
+ *   root: htmx replaces its content on every navigation. The sidebar island
+ *   sits in its own column and only reads data-sidebar-state of #app-shell;
+ *   the header button and js/shell.ts change it.
+ * - The column width comes from that attribute through CSS, so the cookie
+ *   state renders without a layout shift.
+ * - The header holds the admin menu island (sitehealth_shell.admin_menu, only
+ *   on admin routes and without the permission NULL). Admin routes (/admin/*) render the same shell;
+ *   their page title and local tasks/actions blocks are in page.content.
+ * - The #main swap runs in a view transition (transition:true; CSS in
+ *   tailwind.css): the swap happens inside document.startViewTransition().
+ * - hx-boost on the shell makes every link below it an htmx navigation into
+ *   #main (innerHTML); the response is main content only (see shell.ts).
+ *
+ * @see web/core/modules/system/templates/page.html.twig
+ */
+#}
+{% if sitehealth_shell %}
+  <div id="app-shell"
+       data-sidebar-state="{{ sitehealth_shell.state }}"
+       hx-boost="true"
+       hx-target="#main"
+       hx-swap="innerHTML transition:true"
+       class="group/shell flex min-h-svh [--sidebar-width:16rem] [--sidebar-width-icon:3rem]">
+    <div id="nav-progress" aria-hidden="true" class="pointer-events-none fixed top-0 left-0 z-[60] h-0.5 w-0 bg-primary opacity-0"></div>
+
+    <aside id="app-sidebar" class="w-(--sidebar-width) shrink-0 transition-[width] duration-200 ease-linear group-data-[sidebar-state=collapsed]/shell:w-(--sidebar-width-icon) max-md:hidden">
+      <div class="sticky top-0 h-svh border-r border-sidebar-border [&>canvas-island]:block [&>canvas-island]:h-full">
+        {{ sitehealth_shell.sidebar }}
+      </div>
+    </aside>
+
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header role="banner" class="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
+        <button type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-label="{{ sitehealth_shell.labels.toggleSidebar }}" title="{{ sitehealth_shell.labels.toggleSidebar }}" class="inline-flex size-8 items-center justify-center rounded-md outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+        {# The admin menu island: only on admin routes, for users who may see it.
+           Navigation is htmx and the header is outside #main, so the slot is an
+           out-of-band target: a full-page (admin) response fills it, and
+           sitehealth_ui's shell.ts empties it when leaving the admin area. #}
+        <div id="admin-menu-slot" hx-swap-oob="innerHTML" class="flex min-w-0 flex-1 items-center">
+          {{ sitehealth_shell.admin_menu }}
+        </div>
+      </header>
+
+      <main id="main" tabindex="-1" hx-history-elt class="flex-1 scroll-mt-14 p-4 outline-none md:p-6">
+        {{ sitehealth_shell.messages }}
+        {% if sitehealth_shell.admin %}
+          {# Admin routes: Drupal's own markup, styled by css/drupal-admin.css. #}
+          <div class="drupal-admin">{{ page.content }}</div>
+        {% else %}
+          {{ page.content }}
+        {% endif %}
+      </main>
+    </div>
+  </div>
+{% else %}
+  <div class="mx-auto flex min-h-screen max-w-5xl flex-col gap-8 px-4 py-6">
+    {% if page.header %}
+      <header role="banner">
+        {{ page.header }}
+      </header>
+    {% endif %}
+
+    <main id="main" role="main" class="flex-1" tabindex="-1">
+      {{ page.content }}
+    </main>
+
+    {% if page.footer %}
+      <footer role="contentinfo" class="text-sm text-muted-foreground">
+        {{ page.footer }}
+      </footer>
+    {% endif %}
+  </div>
+{% endif %}

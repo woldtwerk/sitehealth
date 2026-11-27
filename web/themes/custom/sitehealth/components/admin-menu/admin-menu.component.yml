@@ -1,0 +1,28 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Admin menu (shadcn/ui)
+status: experimental
+description: 'The Drupal admin menu as a shadcn NavigationMenu in the header (a dropdown button below md). The menu is the access-filtered core linkset (/system/menu/admin/linkset): `linkset` is the response Drupal fetched during the page render, the island revalidates it in the browser. Hidden when the linkset has no items. Render it with client:load.'
+props:
+  type: object
+  required:
+    - linksetUrl
+    - labels
+  properties:
+    linkset:
+      type: string
+      title: Linkset JSON
+      description: Raw body of the linkset response fetched server-side; empty when that failed (the island then shows a skeleton until the browser has fetched it).
+    linksetUrl:
+      type: string
+      format: uri-reference
+      title: Linkset endpoint
+    labels:
+      type: object
+      title: Translated UI strings
+      properties:
+        menu:
+          type: string
+          title: Accessible name of the navigation
+        administration:
+          type: string
+          title: Label of the dropdown button on small screens

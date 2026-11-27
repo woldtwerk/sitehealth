@@ -1,0 +1,129 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: App sidebar (shadcn/ui)
+status: experimental
+description: 'Sidebar of the app shell: brand, project switcher, navigation, user menu; a Sheet on small screens. It is a view of the data-sidebar-state attribute of #app-shell and never wraps <main id="main">. Render it with client:load.'
+props:
+  type: object
+  required:
+    - labels
+  properties:
+    brand:
+      type: string
+      title: Product name
+    collapsed:
+      type: boolean
+      title: Initial state (icons only)
+      description: Server-side state from the sidebar_state cookie; the island follows the attribute afterwards.
+    currentPath:
+      type: string
+      title: Current path
+      description: Used for the active item before JavaScript has run.
+    homeUrl:
+      type: string
+      format: uri-reference
+      title: URL of the brand link
+    projectsBase:
+      type: string
+      format: uri-reference
+      title: Path of the project list; projects live below it as /{base}/{slug}
+    projects:
+      type: array
+      title: Projects
+      items:
+        type: object
+        properties:
+          slug:
+            type: string
+          name:
+            type: string
+    groups:
+      type: array
+      title: Navigation groups
+      description: Built from Drupal menus. Hrefs of project-scoped groups contain __project__ where the project slug goes.
+      items:
+        type: object
+        properties:
+          id:
+            type: string
+          label:
+            type: string
+            description: Heading of the group; empty for none.
+          projectScoped:
+            type: boolean
+            description: Only shown below a project.
+          items:
+            type: array
+            items:
+              type: object
+              properties:
+                id:
+                  type: string
+                label:
+                  type: string
+                icon:
+                  type: string
+                  description: Name of a lucide icon (kebab case).
+                href:
+                  type: string
+                  format: uri-reference
+                aliases:
+                  type: array
+                  items:
+                    type: string
+                boost:
+                  type: boolean
+                  description: False when the link needs a normal page load.
+    user:
+      type: object
+      title: Current user
+      properties:
+        name:
+          type: string
+        items:
+          type: array
+          title: Links of the account menu
+          description: The last one is set apart (log out).
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              icon:
+                type: string
+                description: Name of a lucide icon (kebab case).
+              href:
+                type: string
+                format: uri-reference
+              aliases:
+                type: array
+                items:
+                  type: string
+              boost:
+                type: boolean
+                description: False when the link needs a normal page load.
+    labels:
+      type: object
+      title: Translated UI strings
+      properties:
+        toggleSidebar:
+          type: string
+        mainNavigation:
+          type: string
+        navigation:
+          type: string
+        projects:
+          type: string
+        switchProject:
+          type: string
+        selectProject:
+          type: string
+        allProjects:
+          type: string
+        userMenu:
+          type: string
+        darkMode:
+          type: string
+        close:
+          type: string

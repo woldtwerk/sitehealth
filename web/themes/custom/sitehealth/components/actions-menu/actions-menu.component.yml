@@ -1,0 +1,10 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Actions menu (shadcn/ui)
+status: experimental
+description: 'A shadcn/ui dropdown menu (icons, shortcuts, checkbox and radio items, a submenu) behind a tooltip, next to a popover. Render it with client:idle.'
+props:
+  type: object
+  properties:
+    label:
+      type: string
+      title: Menu button label

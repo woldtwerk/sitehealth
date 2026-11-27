@@ -1,0 +1,32 @@
+{#
+/**
+ * @file
+ * Theme override for the basic structure of a single Drupal page.
+ *
+ * Differs from core's template in one place: a blocking inline script sets the
+ * "dark" class on <html> before the first paint, so the shadcn/ui tokens of
+ * css/tailwind.css switch without a flash. The choice the color-mode-toggle
+ * component stored in localStorage wins over prefers-color-scheme.
+ *
+ * @see web/core/modules/system/templates/html.html.twig
+ */
+#}
+<!DOCTYPE html>
+<html{{ html_attributes }}>
+  <head>
+    <head-placeholder token="{{ placeholder_token }}">
+    <script>(function(){var q=matchMedia('(prefers-color-scheme: dark)');function a(){var v=null;try{v=localStorage.getItem('sitehealth-color-mode')}catch(e){}document.documentElement.classList.toggle('dark',v?v==='dark':q.matches)}a();q.addEventListener('change',a)})();</script>
+    <title>{{ head_title|safe_join(' | ') }}</title>
+    <css-placeholder token="{{ placeholder_token }}">
+    <js-placeholder token="{{ placeholder_token }}">
+  </head>
+  <body{{ attributes.addClass('min-h-screen', 'antialiased') }}>
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:ring-2 focus:ring-ring">
+      {{ 'Skip to main content'|t }}
+    </a>
+    {{ page_top }}
+    {{ page }}
+    {{ page_bottom }}
+    <js-bottom-placeholder token="{{ placeholder_token }}">
+  </body>
+</html>
