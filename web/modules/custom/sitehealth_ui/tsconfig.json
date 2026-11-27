@@ -1,0 +1,5 @@
+{
+  "extends": "../sdc_islands/tsconfig.json",
+  "include": ["../../../../globals.d.ts", "js/**/*.ts"],
+  "exclude": ["node_modules"]
+}

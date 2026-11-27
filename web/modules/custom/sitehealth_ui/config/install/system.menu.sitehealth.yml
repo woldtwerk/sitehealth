@@ -1,0 +1,7 @@
+langcode: en
+status: true
+dependencies: { }
+id: sitehealth
+label: Sitehealth main navigation
+description: 'Global links of the app, shown in the sidebar below the project sections.'
+locked: false

@@ -1,0 +1,21 @@
+services:
+  _defaults:
+    autowire: true
+
+  Drupal\sitehealth_ui\Project\ProjectProviderInterface: '@sitehealth_ui.project_provider'
+  sitehealth_ui.project_provider:
+    class: Drupal\sitehealth_ui\Project\DemoProjectProvider
+
+  sitehealth_ui.menu_builder:
+    class: Drupal\sitehealth_ui\Navigation\MenuBuilder
+  Drupal\sitehealth_ui\Navigation\MenuBuilder: '@sitehealth_ui.menu_builder'
+
+  # Lazy builder callbacks of the shell: referenced as
+  # `sitehealth_ui.shell_builder:method` in render arrays.
+  sitehealth_ui.shell_builder:
+    class: Drupal\sitehealth_ui\Navigation\ShellBuilder
+
+  sitehealth_ui.front_page_redirect:
+    class: Drupal\sitehealth_ui\EventSubscriber\FrontPageRedirectSubscriber
+    tags:
+      - {name: event_subscriber}

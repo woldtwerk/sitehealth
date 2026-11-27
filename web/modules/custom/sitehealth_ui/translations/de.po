@@ -1,0 +1,122 @@
+# German translation of sitehealth_ui.
+#
+# The menu labels and descriptions (config/install/system.menu.*.yml) are
+# configuration and stay untranslated here: a msgid shared with shipped
+# configuration is written back into it on import.
+#
+# Strings that Drupal core already translates ("Projects", "Pages", "Settings",
+# "Edit account", "Log out", "Close", "Breadcrumb", "Main navigation", …) are
+# left out, so importing this file does not override core's translations.
+msgid ""
+msgstr ""
+"Project-Id-Version: sitehealth_ui\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# sitehealth_ui.info.yml
+msgid "Sitehealth UI"
+msgstr "Sitehealth-Oberfläche"
+
+msgid "App shell of Sitehealth: routes, placeholder pages, sidebar menu, project switcher and htmx navigation."
+msgstr "App-Rahmen von Sitehealth: Routen, Platzhalterseiten, Seitenleisten-Menü, Projektwechsler und htmx-Navigation."
+
+# sitehealth_ui.links.menu.yml: with context, so they never collide with the
+# msgids of shipped configuration ("Pages", "Administration").
+msgctxt "Sitehealth sidebar"
+msgid "Dashboard"
+msgstr "Dashboard"
+
+msgctxt "Sitehealth sidebar"
+msgid "Pages"
+msgstr "Seiten"
+
+msgctxt "Sitehealth sidebar"
+msgid "Accessibility"
+msgstr "Barrierefreiheit"
+
+msgctxt "Sitehealth sidebar"
+msgid "Broken links"
+msgstr "Defekte Links"
+
+msgctxt "Sitehealth sidebar"
+msgid "Scan history"
+msgstr "Scan-Verlauf"
+
+msgctxt "Sitehealth sidebar"
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgctxt "Sitehealth sidebar"
+msgid "Projects"
+msgstr "Projekte"
+
+msgctxt "Sitehealth sidebar"
+msgid "Administration"
+msgstr "Verwaltung"
+
+# src/Controller/AppPageController.php (titles)
+msgid "Accessibility"
+msgstr "Barrierefreiheit"
+
+msgid "Broken links"
+msgstr "Defekte Links"
+
+msgid "Scan history"
+msgstr "Scan-Verlauf"
+
+# src/Controller/AppPageController.php
+msgid "Project settings"
+msgstr "Projekteinstellungen"
+
+msgid "Coming soon"
+msgstr "Demnächst verfügbar"
+
+msgid "All projects you can access, with their latest scores, will be listed here."
+msgstr "Hier siehst du bald alle Projekte, auf die du Zugriff hast, mit ihren aktuellen Werten."
+
+msgid "Score cards, the trend chart and the scan status will appear here."
+msgstr "Hier erscheinen bald die Kennzahlen, das Trenddiagramm und der Scan-Status."
+
+msgid "Every scanned page with its Lighthouse scores will appear here."
+msgstr "Hier erscheint bald jede gescannte Seite mit ihren Lighthouse-Werten."
+
+msgid "Accessibility issues, filterable by rule, severity and status, will appear here."
+msgstr "Hier erscheinen bald die Barrierefreiheits-Probleme, filterbar nach Regel, Schweregrad und Status."
+
+msgid "Broken links with their source page and HTTP status will appear here."
+msgstr "Hier erscheinen bald defekte Links mit Quellseite und HTTP-Status."
+
+msgid "All scan runs of this project will appear here."
+msgstr "Hier erscheinen bald alle Scans dieses Projekts."
+
+msgid "Base URL, page limit, URL patterns and schedule will be configured here."
+msgstr "Hier stellst du bald Basis-URL, Seitenlimit, URL-Muster und Zeitplan ein."
+
+# src/Hook/ShellHooks.php
+msgid "Toggle sidebar"
+msgstr "Seitenleiste umschalten"
+
+msgid "Navigation"
+msgstr "Navigation"
+
+msgid "Switch project"
+msgstr "Projekt wechseln"
+
+msgid "Select project"
+msgstr "Projekt auswählen"
+
+msgid "All projects"
+msgstr "Alle Projekte"
+
+msgid "User menu"
+msgstr "Benutzermenü"
+
+msgid "Dark mode"
+msgstr "Dunkelmodus"
+
+# src/Hook/ShellHooks.php (admin menu)
+msgid "Administration menu"
+msgstr "Administrationsmenü"

@@ -1,0 +1,8 @@
+# htmx navigation glue and the sidebar toggle. Attached by ShellHooks on app
+# pages only.
+shell:
+  js:
+    js/shell.ts: {attributes: {type: module}}
+  dependencies:
+    - core/drupal.htmx
+    - core/drupalSettings

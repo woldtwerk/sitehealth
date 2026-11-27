@@ -1,0 +1,52 @@
+<?php
+
+/**
+ * @file
+ * Install and update hooks of Sitehealth UI.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_install().
+ *
+ * The admin menu in the app shell is fetched from core's menu linkset
+ * endpoint (/system/menu/admin/linkset), which is off by default.
+ */
+function sitehealth_ui_install(): void {
+  \Drupal::configFactory()->getEditable('system.feature_flags')->set('linkset_endpoint', TRUE)->save();
+}
+
+/**
+ * Enables the menu linkset endpoint the admin menu of the shell needs.
+ */
+function sitehealth_ui_update_11001(): void {
+  \Drupal::configFactory()->getEditable('system.feature_flags')->set('linkset_endpoint', TRUE)->save();
+}
+
+/**
+ * Creates the sidebar menus (the links come from sitehealth_ui.links.menu.yml).
+ */
+function sitehealth_ui_update_11002(): void {
+  $menus = [
+    'sitehealth-project' => [
+      'Sitehealth project navigation',
+      'Sections of the current project, shown in the sidebar of the app.',
+    ],
+    'sitehealth' => [
+      'Sitehealth main navigation',
+      'Global links of the app, shown in the sidebar below the project sections.',
+    ],
+  ];
+  $storage = \Drupal::entityTypeManager()->getStorage('menu');
+  foreach ($menus as $id => [$label, $description]) {
+    if (!$storage->load($id)) {
+      $storage->create([
+        'id' => $id,
+        'label' => $label,
+        'description' => $description,
+        'langcode' => 'en',
+      ])->save();
+    }
+  }
+}

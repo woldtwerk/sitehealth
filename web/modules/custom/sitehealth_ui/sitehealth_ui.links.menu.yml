@@ -1,0 +1,89 @@
+# Sidebar links. Icons are lucide names in `metadata.icon`; `metadata.aliases`
+# lists routes that also mark a link active.
+#
+# Titles carry a translation context: "Pages" and "Administration" are also
+# msgids of shipped configuration (views, menu labels), which a translation
+# without context would overwrite on import (see translations/de.po).
+#
+# The project links use ProjectMenuLink, which fills the {project} route
+# parameter from the current route.
+sitehealth_ui.menu.dashboard:
+  title: Dashboard
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.dashboard
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 0
+  metadata:
+    icon: layout-dashboard
+    aliases: [sitehealth_ui.project]
+
+sitehealth_ui.menu.pages:
+  title: Pages
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.pages
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 10
+  metadata:
+    icon: file-text
+
+sitehealth_ui.menu.accessibility:
+  title: Accessibility
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.accessibility
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 20
+  metadata:
+    icon: accessibility
+
+sitehealth_ui.menu.links:
+  title: Broken links
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.links
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 30
+  metadata:
+    icon: unlink
+
+sitehealth_ui.menu.scans:
+  title: Scan history
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.scans
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 40
+  metadata:
+    icon: history
+
+sitehealth_ui.menu.settings:
+  title: Settings
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.settings
+  menu_name: sitehealth-project
+  class: Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink
+  weight: 50
+  metadata:
+    icon: settings
+
+sitehealth_ui.menu.projects:
+  title: Projects
+  title_context: Sitehealth sidebar
+  route_name: sitehealth_ui.projects
+  menu_name: sitehealth
+  weight: 0
+  metadata:
+    icon: folder-kanban
+
+# The admin area in the user menu: the menu tree checks the access of
+# system.admin, so the link shows for users who may open it.
+sitehealth_ui.menu.administration:
+  title: Administration
+  title_context: Sitehealth sidebar
+  route_name: system.admin
+  menu_name: account
+  weight: 5
+  metadata:
+    icon: wrench
