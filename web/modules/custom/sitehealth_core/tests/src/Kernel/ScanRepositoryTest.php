@@ -1,0 +1,161 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\sitehealth_core\Kernel;
+
+use Drupal\sitehealth_core\Entity\Project;
+use Drupal\sitehealth_core\Entity\ScanRun;
+use Drupal\sitehealth_core\Scan\ScanRepository;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Tests the scan reads the UI uses.
+ */
+#[Group('sitehealth_core')]
+final class ScanRepositoryTest extends SitehealthKernelTestBase {
+
+  /**
+   * The newest run, and the newest completed one.
+   */
+  public function testLatestRuns(): void {
+    $project = $this->createProject();
+    $repository = $this->container->get(ScanRepository::class);
+
+    // No run yet.
+    $this->assertNull($repository->latestRun($project));
+    $this->assertNull($repository->latestCompletedRun($project));
+
+    $completed = $this->createRun($project, 'completed', 100);
+    $queued = $this->createRun($project, 'queued', 200);
+    $failed = $this->createRun($project, 'failed', 300);
+
+    $this->assertSame((int) $failed->id(), (int) $repository->latestRun($project)?->id());
+    $this->assertSame((int) $completed->id(), (int) $repository->latestCompletedRun($project)?->id());
+
+    // A later completed run wins even while a newer run is active; equal
+    // timestamps are broken by the higher ID.
+    $newer_completed = $this->createRun($project, 'completed', 300);
+    $this->assertSame((int) $newer_completed->id(), (int) $repository->latestCompletedRun($project)?->id());
+    $this->assertSame((int) $newer_completed->id(), (int) $repository->latestRun($project)?->id());
+
+    // Runs of another project are not mixed in.
+    $other = $repository->latestRun($this->createProject('Other'));
+    $this->assertNull($other);
+  }
+
+  /**
+   * Links belong to one run; rows, order and count.
+   */
+  public function testBrokenLinks(): void {
+    $project = $this->createProject();
+    $project_id = (int) $project->id();
+    $repository = $this->container->get(ScanRepository::class);
+    $older = $this->createRun($project, 'completed', 100);
+    $newer = $this->createRun($project, 'completed', 200);
+    $page_id = $this->page($project_id, '/start');
+
+    $this->insertLink($older, $page_id, 'https://www.example.com/old', 404);
+    $this->insertLink($newer, $page_id, 'https://www.example.com/not-found', 404);
+    $this->insertLink($newer, $page_id, 'https://www.example.com/no-response', NULL, 'Connection refused');
+    $this->insertLink($newer, $page_id, 'https://www.example.com/error', 503);
+
+    $this->assertSame(1, $repository->countBrokenLinks($older));
+    $this->assertSame(3, $repository->countBrokenLinks($newer));
+    $this->assertSame(0, $repository->countBrokenLinks($this->createRun($project, 'queued', 300)));
+
+    $rows = $repository->brokenLinks($newer, 50);
+    $this->assertSame([
+      [
+        'source_url' => 'https://www.example.com/start',
+        'source_path' => '/start',
+        'target_url' => 'https://www.example.com/no-response',
+        'http_status' => NULL,
+        'error' => 'Connection refused',
+      ],
+      [
+        'source_url' => 'https://www.example.com/start',
+        'source_path' => '/start',
+        'target_url' => 'https://www.example.com/not-found',
+        'http_status' => 404,
+        'error' => '',
+      ],
+      [
+        'source_url' => 'https://www.example.com/start',
+        'source_path' => '/start',
+        'target_url' => 'https://www.example.com/error',
+        'http_status' => 503,
+        'error' => '',
+      ],
+    ], $rows);
+    $this->assertCount(1, $repository->brokenLinks($older, 50));
+  }
+
+  /**
+   * The pager returns one page of the links of a run.
+   */
+  public function testPaging(): void {
+    $project = $this->createProject();
+    $run = $this->createRun($project, 'completed', 100);
+    $page_id = $this->page((int) $project->id());
+    for ($i = 0; $i < 55; $i++) {
+      $this->insertLink($run, $page_id, 'https://www.example.com/broken-' . $i, 404);
+    }
+    $repository = $this->container->get(ScanRepository::class);
+    $this->assertSame(55, $repository->countBrokenLinks($run));
+
+    $request = $this->container->get('request_stack')->getCurrentRequest();
+    $this->assertNotNull($request);
+    $request->query->set('page', '1');
+    $this->assertCount(5, $repository->brokenLinks($run, 50));
+
+    // The next pager element reads the second value of the query parameter.
+    $request->query->set('page', '0,0');
+    $this->assertCount(50, $repository->brokenLinks($run, 50));
+  }
+
+  /**
+   * Creates a run with an explicit timestamp for deterministic ordering.
+   */
+  private function createRun(Project $project, string $status, int $created): ScanRun {
+    $run = ScanRun::create([
+      'project' => $project->id(),
+      'status' => $status,
+      'created' => $created,
+    ]);
+    $run->save();
+    return $run;
+  }
+
+  /**
+   * Creates a source page and returns its ID.
+   */
+  private function page(int $project_id, string $path = '/'): int {
+    return (int) $this->container->get('database')->insert('sitehealth_page')->fields([
+      'project_id' => $project_id,
+      'url' => 'https://www.example.com' . $path,
+      'url_hash' => hash('sha256', $project_id . $path),
+      'path' => $path,
+      'active' => 1,
+      'first_seen' => 1,
+      'last_seen' => 1,
+    ])->execute();
+  }
+
+  /**
+   * Inserts one broken link of a run.
+   */
+  private function insertLink(ScanRun $run, int $page_id, string $target, ?int $status, string $error = ''): void {
+    $this->container->get('database')->insert('sitehealth_link')->fields([
+      'project_id' => (int) $run->get('project')->getString(),
+      'scan_run_id' => (int) $run->id(),
+      'source_page_id' => $page_id,
+      'target_url' => $target,
+      'target_url_hash' => hash('sha256', $target),
+      'http_status' => $status,
+      'error' => $error,
+      'created' => 1,
+    ])->execute();
+  }
+
+}

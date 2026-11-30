@@ -7,11 +7,17 @@ namespace Drupal\sitehealth_ui\Controller;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\DependencyInjection\AutowireTrait;
+use Drupal\Core\Form\FormBuilderInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\sitehealth_core\Entity\Project;
+use Drupal\sitehealth_core\Entity\ScanRun;
+use Drupal\sitehealth_core\Scan\ScanRepository;
+use Drupal\sitehealth_ui\Form\StartScanForm;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
+use Drupal\user\UserInterface;
 
 /**
  * The pages of the app shell.
@@ -32,6 +38,9 @@ final class AppPageController extends ControllerBase {
 
   public function __construct(
     private readonly ProjectProviderInterface $projects,
+    private readonly ScanRepository $scanRepository,
+    private readonly FormBuilderInterface $formBuilderService,
+    private readonly DateFormatterInterface $dateFormatter,
   ) {}
 
   /**
@@ -105,11 +114,86 @@ final class AppPageController extends ControllerBase {
    *   A render array.
    */
   public function dashboard(Project $project): array {
-    return $this->page(
-      $this->t('Dashboard'),
-      $this->t('Score cards, the trend chart and the scan status will appear here.'),
-      $project,
-    );
+    $latest = $this->scanRepository->latestRun($project);
+    $completed = $this->scanRepository->latestCompletedRun($project);
+
+    // Saving a run invalidates the entity list tag, so the dashboard never
+    // needs a cache clear to show a new status.
+    $cacheability = CacheableMetadata::createFromObject($project)
+      ->addCacheTags(['sitehealth_scan_run_list'])
+      ->addCacheContexts(['languages:language_interface', 'timezone', 'route']);
+    $access = $project->access('scan', NULL, TRUE);
+    assert($access instanceof AccessResultInterface);
+    $cacheability->addCacheableDependency($access);
+    foreach ([$latest, $completed] as $run) {
+      if ($run instanceof ScanRun) {
+        $cacheability->addCacheableDependency($run);
+      }
+    }
+
+    $latest_info = NULL;
+    $active = FALSE;
+    if ($latest !== NULL) {
+      $active = in_array($latest->get('status')->getString(), ['queued', 'running'], TRUE);
+      $latest_info = [
+        'status' => $this->fieldLabel($latest, 'status'),
+        'trigger' => $this->fieldLabel($latest, 'trigger'),
+        'triggered_by' => $this->triggeredBy($latest, $cacheability),
+        'created' => $this->date($latest, 'created'),
+        'started' => $this->date($latest, 'started'),
+        'finished' => $this->date($latest, 'finished'),
+        'pages_total' => (string) (int) $latest->get('pages_total')->getString(),
+        'error' => $latest->get('status')->getString() === 'failed' ? $latest->get('error')->getString() : '',
+      ];
+    }
+    $completed_info = NULL;
+    if ($completed !== NULL) {
+      $completed_info = [
+        'date' => $this->date($completed, 'created'),
+        'broken_links' => (string) $this->scanRepository->countBrokenLinks($completed),
+        'url' => Url::fromRoute('sitehealth_ui.links', ['project' => $project->id()])->toString(),
+      ];
+    }
+    // Build the form even while a run is active: a POST of a form that was
+    // loaded earlier still has to reach FormBuilder, which then reports the
+    // active scan instead of starting a second one.
+    $start_form = NULL;
+    if ($access->isAllowed()) {
+      $start_form = $this->formBuilderService->getForm(StartScanForm::class, $project);
+    }
+
+    $build = [
+      '#theme' => 'sitehealth_dashboard',
+      '#header' => $this->header($this->t('Dashboard'), $project),
+      '#no_scan' => $latest === NULL,
+      '#latest' => $latest_info,
+      '#completed' => $completed_info,
+      '#active' => $active,
+      '#refresh_url' => Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString(),
+      '#start_form' => $active ? NULL : $start_form,
+      '#labels' => [
+        'last_scan' => (string) $this->t('Last scan'),
+        'status' => (string) $this->t('Scan status'),
+        'trigger' => (string) $this->t('Scan trigger'),
+        'triggered_by' => (string) $this->t('Triggered by'),
+        'created' => (string) $this->t('Created'),
+        'started' => (string) $this->t('Started'),
+        'finished' => (string) $this->t('Finished'),
+        'pages_total' => (string) $this->t('Pages total'),
+        'error' => (string) $this->t('Error message'),
+        'no_scan' => (string) $this->t('No scan yet.'),
+        'last_completed' => (string) $this->t('Last completed scan'),
+        'broken_links' => (string) $this->t('Broken links found'),
+        'active' => (string) $this->t('A scan is currently active. This page does not update by itself.'),
+        'refresh' => (string) $this->t('Refresh status'),
+      ],
+    ];
+    $build['#cache'] = [
+      'contexts' => $cacheability->getCacheContexts(),
+      'tags' => $cacheability->getCacheTags(),
+      'max-age' => $cacheability->getCacheMaxAge(),
+    ];
+    return $build;
   }
 
   /**
@@ -147,11 +231,56 @@ final class AppPageController extends ControllerBase {
    *   A render array.
    */
   public function links(Project $project): array {
-    return $this->page(
-      $this->t('Broken links'),
-      $this->t('Broken links with their source page and HTTP status will appear here.'),
-      $project,
-    );
+    // Links are written while a run is still running: the latest completed
+    // run is the only one with a full set of broken links.
+    $run = $this->scanRepository->latestCompletedRun($project);
+    $cacheability = CacheableMetadata::createFromObject($project)
+      ->addCacheTags(['sitehealth_scan_run_list'])
+      ->addCacheContexts([
+        'languages:language_interface', 'timezone', 'route', 'url.query_args.pagers:0',
+      ]);
+
+    $scan_date = NULL;
+    $rows = [];
+    $pager = NULL;
+    $empty = NULL;
+    if ($run === NULL) {
+      $empty = (string) $this->t('No completed scan yet.');
+    }
+    else {
+      $cacheability->addCacheableDependency($run);
+      $scan_date = $this->date($run, 'created');
+      // The pager clamps the page number: no rows means no links at all.
+      $rows = $this->scanRepository->brokenLinks($run, 50);
+      if ($rows === []) {
+        $empty = (string) $this->t('No broken links found.');
+      }
+      else {
+        $pager = ['#type' => 'pager'];
+      }
+    }
+
+    $build = [
+      '#theme' => 'sitehealth_links',
+      '#header' => $this->header($this->t('Broken links'), $project),
+      '#scan_date' => $scan_date,
+      '#rows' => $rows,
+      '#pager' => $pager,
+      '#empty' => $empty,
+      '#labels' => [
+        'caption' => (string) $this->t('Broken links found'),
+        'scan_date' => (string) $this->t('Scan date'),
+        'source' => (string) $this->t('Source page'),
+        'target' => (string) $this->t('Target URL'),
+        'status' => (string) $this->t('HTTP status'),
+      ],
+    ];
+    $build['#cache'] = [
+      'contexts' => $cacheability->getCacheContexts(),
+      'tags' => $cacheability->getCacheTags(),
+      'max-age' => $cacheability->getCacheMaxAge(),
+    ];
+    return $build;
   }
 
   /**
@@ -194,6 +323,36 @@ final class AppPageController extends ControllerBase {
       'scans' => $this->t('Scan history'),
       default => $this->t('Dashboard'),
     };
+  }
+
+  /**
+   * The translated label of a run's list field.
+   */
+  private function fieldLabel(ScanRun $run, string $field): string {
+    $allowed = $run->getFieldDefinition($field)?->getSetting('allowed_values');
+    $value = $run->get($field)->getString();
+    $label = is_array($allowed) ? ($allowed[$value] ?? NULL) : NULL;
+    return is_string($label) || $label instanceof \Stringable ? (string) $label : $value;
+  }
+
+  /**
+   * A short date, only when the timestamp is set.
+   */
+  private function date(ScanRun $run, string $field): ?string {
+    $timestamp = (int) $run->get($field)->getString();
+    return $timestamp === 0 ? NULL : $this->dateFormatter->format($timestamp, 'short');
+  }
+
+  /**
+   * The account that started a run, if it is still known.
+   */
+  private function triggeredBy(ScanRun $run, CacheableMetadata $cacheability): ?string {
+    $account = $run->get('triggered_by')->entity;
+    if (!$account instanceof UserInterface) {
+      return NULL;
+    }
+    $cacheability->addCacheableDependency($account);
+    return (string) $account->getDisplayName();
   }
 
   /**

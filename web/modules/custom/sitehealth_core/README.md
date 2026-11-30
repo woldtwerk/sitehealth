@@ -8,6 +8,7 @@ Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan
 - `ScanRun`: project, status, trigger, timestamps, the four mean scores, page and issue counters, error.
 - Tables `sitehealth_page`, `sitehealth_page_result`, `sitehealth_issue`, `sitehealth_link` and `sitehealth_job` in `hook_schema()`.
 - Permissions, access handlers and `ProjectAccess` for listings.
+- `Scan\ScanRepository`: the reads of runs and broken links for the UI.
 - Link templates on `Project`: `add-form` `/projects/add`, `edit-form` `/projects/{sitehealth_project}/settings`, `delete-form` `/projects/{sitehealth_project}/delete` (routes from core's `DefaultHtmlRouteProvider`, made app pages by `sitehealth_ui`) and `collection` `/projects` (its route `entity.sitehealth_project.collection` is `sitehealth_ui`'s list page; core's delete form redirects there). No `canonical`: the dashboard is a `sitehealth_ui` route with `{project}`.
 - Cleanup of everything that hangs off a deleted project or scan run.
 
@@ -68,6 +69,8 @@ All three routes are `POST`, take JSON, require `Authorization: Bearer <token>` 
 | `/api/worker/jobs/{job}/result`    | `{"leaseToken":"…","status":"completed",…}` | `204` stored, `400`, `409`, `413`, `422`                       |
 
 A claim releases up to 50 expired leases first, then takes the oldest `queued` job with a conditional update. A lease is 120 seconds and a heartbeat extends it; the worker sends one every 30 seconds. A job may be leased three times: an expired lease or a reported failure requeues it while `attempts < 3`, otherwise the job and its run become `failed` with an error and a finish time. Jobs of a run that is no longer active are deleted when claimed.
+
+`ScanRepository` is the only reader of scan data for the UI: one indexed entity query for the newest run (by `created`, then `id`) or the newest completed one, one COUNT on `sitehealth_link`, and one paged query joined to `sitehealth_page` for a run's broken links with that COUNT as the pager's count query. Callers cache the result with the `sitehealth_scan_run_list` tag, which saving a run invalidates.
 
 A successful crawl result is checked before anything is written. Between 1 and `page_limit` distinct pages, each on the host and port of the project's base URL, plus at most 20000 broken links whose source is one of those pages; invalid content is `422` and stores nothing. Storing then runs in one transaction: the job becomes `done` only if its token still matches, the run must still be `running` (`409` otherwise), all pages of the project go inactive and the reported ones are re-activated or inserted in chunks of 500 with one `UPDATE` and one multi-row `INSERT` each, open issues of inactive pages become `gone`, the broken links are inserted in chunks with their source page IDs looked up by URL hash, and the run becomes `completed` with `pages_total`. Scores, `pages_ok` and `pages_failed` are set by the later audit steps, not by a crawl.
 

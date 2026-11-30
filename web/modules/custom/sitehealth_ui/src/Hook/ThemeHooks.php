@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace Drupal\sitehealth_ui\Hook;
 
+use Drupal\Component\Utility\UrlHelper;
+use Drupal\Core\EventSubscriber\MainContentViewSubscriber;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\Routing\RouteMatchInterface;
 
 /**
  * Theme hooks of the app pages.
  */
 final class ThemeHooks {
+
+  public function __construct(
+    private readonly RouteMatchInterface $routeMatch,
+  ) {}
 
   /**
    * Implements hook_theme().
@@ -30,7 +37,79 @@ final class ThemeHooks {
         ],
         'template' => 'sitehealth-project-list',
       ],
+      'sitehealth_dashboard' => [
+        'variables' => [
+          'header' => NULL,
+          'no_scan' => FALSE,
+          'latest' => NULL,
+          'completed' => NULL,
+          'active' => FALSE,
+          'refresh_url' => NULL,
+          'start_form' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-dashboard',
+      ],
+      'sitehealth_links' => [
+        'variables' => [
+          'header' => NULL,
+          'scan_date' => NULL,
+          'rows' => [],
+          'pager' => NULL,
+          'empty' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-links',
+      ],
     ];
+  }
+
+  /**
+   * Implements hook_preprocess_HOOK() for pagers.
+   *
+   * Core's pager links repeat the request's query. On an app page loaded
+   * through htmx that holds htmx's own parameters, and a reload or middle-click
+   * of such a link would show the bare main content.
+   *
+   * @param array<mixed> $variables
+   *   The template variables.
+   */
+  #[Hook('preprocess_pager')]
+  public function preprocessPager(array &$variables): void {
+    if (!$this->routeMatch->getRouteObject()?->getOption('_sitehealth_ui_app')) {
+      return;
+    }
+    $items = $variables['items'] ?? NULL;
+    if (!is_array($items)) {
+      return;
+    }
+    foreach ($items as $key => $item) {
+      if ($key === 'pages' && is_array($item)) {
+        $items[$key] = array_map($this->cleanPagerItem(...), $item);
+      }
+      else {
+        $items[$key] = $this->cleanPagerItem($item);
+      }
+    }
+    $variables['items'] = $items;
+  }
+
+  /**
+   * Removes htmx's request parameters from the link of one pager item.
+   */
+  private function cleanPagerItem(mixed $item): mixed {
+    if (!is_array($item) || !is_string($item['href'] ?? NULL)) {
+      return $item;
+    }
+    $parsed = UrlHelper::parse($item['href']);
+    $path = $parsed['path'] ?? NULL;
+    $query = $parsed['query'] ?? NULL;
+    if (!is_string($path) || !is_array($query)) {
+      return $item;
+    }
+    unset($query[MainContentViewSubscriber::WRAPPER_FORMAT], $query['ajax_page_state']);
+    $item['href'] = $path . ($query === [] ? '' : '?' . UrlHelper::buildQuery($query));
+    return $item;
   }
 
 }

@@ -1,0 +1,82 @@
+{#
+/**
+ * @file
+ * The project dashboard: scan status, broken links summary and start button.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - no_scan: Whether the project has no run at all.
+ * - latest: The newest run's status, trigger, triggerer, dates, page count and
+ *   error, or NULL.
+ * - completed: The newest completed run's date, broken link count and the URL
+ *   of the links page, or NULL.
+ * - active: Whether the newest run is queued or running.
+ * - refresh_url: The dashboard URL of the refresh-status link.
+ * - start_form: The rendered StartScanForm, or NULL.
+ * - labels: Translated strings.
+ *
+ * Plain server markup, no island: the start form is an htmx form.
+ */
+#}
+{{ header }}
+{% if no_scan %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ labels.no_scan }}</p>
+{% endif %}
+{% if latest %}
+  <section class="mt-4 rounded-md border bg-card p-4 text-sm" aria-labelledby="sitehealth-scan-status">
+    <h2 id="sitehealth-scan-status" class="mb-3 text-base font-medium">{{ labels.last_scan }}</h2>
+    <dl class="grid gap-x-8 gap-y-2 sm:grid-cols-2">
+      <div>
+        <dt class="text-muted-foreground">{{ labels.status }}</dt>
+        <dd class="font-medium">{{ latest.status }}</dd>
+      </div>
+      <div>
+        <dt class="text-muted-foreground">{{ labels.trigger }}</dt>
+        <dd>{{ latest.trigger }}</dd>
+      </div>
+      {% if latest.triggered_by %}
+        <div>
+          <dt class="text-muted-foreground">{{ labels.triggered_by }}</dt>
+          <dd>{{ latest.triggered_by }}</dd>
+        </div>
+      {% endif %}
+      <div>
+        <dt class="text-muted-foreground">{{ labels.created }}</dt>
+        <dd>{{ latest.created }}</dd>
+      </div>
+      {% if latest.started %}
+        <div>
+          <dt class="text-muted-foreground">{{ labels.started }}</dt>
+          <dd>{{ latest.started }}</dd>
+        </div>
+      {% endif %}
+      {% if latest.finished %}
+        <div>
+          <dt class="text-muted-foreground">{{ labels.finished }}</dt>
+          <dd>{{ latest.finished }}</dd>
+        </div>
+      {% endif %}
+      <div>
+        <dt class="text-muted-foreground">{{ labels.pages_total }}</dt>
+        <dd class="tabular-nums">{{ latest.pages_total }}</dd>
+      </div>
+    </dl>
+    {% if latest.error %}
+      <p class="mt-3 text-destructive">{{ latest.error }}</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% if completed %}
+  <p class="mt-4 text-sm">
+    <a href="{{ completed.url }}" class="font-medium underline-offset-4 hover:underline focus-visible:underline">{{ labels.broken_links }}: {{ completed.broken_links }}</a>
+    <span class="text-muted-foreground"> — {{ labels.last_completed }} {{ completed.date }}</span>
+  </p>
+{% endif %}
+{% if active %}
+  <p class="mt-4 text-sm text-muted-foreground">
+    {{ labels.active }}
+    <a href="{{ refresh_url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ labels.refresh }}</a>
+  </p>
+{% elseif start_form %}
+  <div class="drupal-admin mt-4">{{ start_form }}</div>
+{% endif %}

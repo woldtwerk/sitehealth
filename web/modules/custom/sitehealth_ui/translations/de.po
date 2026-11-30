@@ -89,20 +89,57 @@ msgstr "@section – @project"
 msgid "Coming soon"
 msgstr "Demnächst verfügbar"
 
-msgid "Score cards, the trend chart and the scan status will appear here."
-msgstr "Hier erscheinen bald die Kennzahlen, das Trenddiagramm und der Scan-Status."
-
 msgid "Every scanned page with its Lighthouse scores will appear here."
 msgstr "Hier erscheint bald jede gescannte Seite mit ihren Lighthouse-Werten."
 
 msgid "Accessibility issues, filterable by rule, severity and status, will appear here."
 msgstr "Hier erscheinen bald die Barrierefreiheits-Probleme, filterbar nach Regel, Schweregrad und Status."
 
-msgid "Broken links with their source page and HTTP status will appear here."
-msgstr "Hier erscheinen bald defekte Links mit Quellseite und HTTP-Status."
-
 msgid "All scan runs of this project will appear here."
 msgstr "Hier erscheinen bald alle Scans dieses Projekts."
+
+# src/Controller/AppPageController.php (dashboard and broken links), src/Form/StartScanForm.php
+msgid "No scan yet."
+msgstr "Noch kein Scan."
+
+msgid "Last completed scan"
+msgstr "Letzter abgeschlossener Scan"
+
+msgid "Broken links found"
+msgstr "Gefundene defekte Links"
+
+msgid "A scan is currently active. This page does not update by itself."
+msgstr "Gerade ist ein Scan aktiv. Diese Seite aktualisiert sich nicht von selbst."
+
+msgid "Refresh status"
+msgstr "Status aktualisieren"
+
+msgid "Start scan"
+msgstr "Scan starten"
+
+msgid "Scan queued."
+msgstr "Scan in die Warteschlange gestellt."
+
+msgid "A scan is already active for this project."
+msgstr "Für dieses Projekt läuft bereits ein Scan."
+
+msgid "No completed scan yet."
+msgstr "Noch kein abgeschlossener Scan."
+
+msgid "No broken links found."
+msgstr "Keine defekten Links gefunden."
+
+msgid "Source page"
+msgstr "Quellseite"
+
+msgid "Target URL"
+msgstr "Ziel-URL"
+
+msgid "HTTP status"
+msgstr "HTTP-Status"
+
+msgid "Scan date"
+msgstr "Scan-Datum"
 
 # src/Hook/ShellHooks.php
 msgid "Toggle sidebar"

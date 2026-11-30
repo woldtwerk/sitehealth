@@ -1,0 +1,51 @@
+{#
+/**
+ * @file
+ * The broken links of the latest completed scan of a project.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - scan_date: The short date of the run, or NULL.
+ * - rows: Source URL and path, target URL, HTTP status and error.
+ * - pager: The core pager render array, or NULL.
+ * - empty: The translated empty state, or NULL.
+ * - labels: Translated strings.
+ *
+ * URLs and errors come from a scanned site: Twig escapes them, no |raw. The
+ * pager sits in the .drupal-admin wrapper for the theme's admin styles.
+ */
+#}
+{{ header }}
+{% if scan_date %}
+  <p class="mt-2 text-sm text-muted-foreground">{{ labels.scan_date }} {{ scan_date }}</p>
+{% endif %}
+{% if empty %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ empty }}</p>
+{% else %}
+  <div class="mt-4 overflow-x-auto rounded-md border">
+    <table class="w-full text-sm">
+      <caption class="sr-only">{{ labels.caption }}</caption>
+      <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+        <tr>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.source }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.target }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.status }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        {% for row in rows %}
+          <tr class="hover:bg-muted/30">
+            <th scope="row" class="px-4 py-2 text-left font-medium">
+              <a href="{{ row.source_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline-offset-4 hover:underline focus-visible:underline">{{ row.source_path }}</a>
+            </th>
+            <td class="px-4 py-2 break-all">
+              <a href="{{ row.target_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline-offset-4 hover:underline focus-visible:underline">{{ row.target_url }}</a>
+            </td>
+            <td class="px-4 py-2 tabular-nums">{{ row.http_status ?: row.error }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="drupal-admin">{{ pager }}</div>
+{% endif %}
