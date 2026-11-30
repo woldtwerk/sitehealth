@@ -1,0 +1,23 @@
+services:
+  worker:
+    container_name: ddev-${DDEV_SITENAME}-worker
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    hostname: ${DDEV_SITENAME}-worker
+    user: pwuser
+    working_dir: /worker
+    command: node src/main.ts
+    environment:
+      - SITEHEALTH_API_URL=http://web
+      - SITEHEALTH_WORKER_TOKEN=${SITEHEALTH_WORKER_TOKEN:-}
+      - WORKER_ALLOW_PRIVATE_HOSTS=${WORKER_ALLOW_PRIVATE_HOSTS:-}
+      - WORKER_USER_AGENT=${WORKER_USER_AGENT:-}
+      - WORKER_HOST_CONCURRENCY=${WORKER_HOST_CONCURRENCY:-}
+      - WORKER_HOST_DELAY_MS=${WORKER_HOST_DELAY_MS:-}
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    volumes:
+      - "../worker:/worker:ro"
+      - "../node_modules:/node_modules:ro"
+    depends_on:
+      - web

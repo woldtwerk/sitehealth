@@ -21,6 +21,7 @@ export default config({
     'web/modules/custom/*/build/**',
     'web/modules/custom/*/tests/**/*.mjs',
     'web/modules/custom/*/vite.config.mjs',
+    'worker/**',
   ],
   languageOptions: { globals: { Bun: 'readonly' } },
   rules: {

@@ -1,0 +1,76 @@
+# Sitehealth worker
+
+Pulls crawl jobs from the Drupal worker API and posts the results back. No build
+step: Node runs the TypeScript files directly, so imports end in `.ts` and only
+erasable TypeScript syntax may be used.
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SITEHEALTH_API_URL` | `http://web` | Base URL of the Drupal site. |
+| `SITEHEALTH_WORKER_TOKEN` | empty | Shared bearer token. Without it the worker logs one warning and idles. |
+| `WORKER_ALLOW_PRIVATE_HOSTS` | empty | Comma-separated exact host names that skip the address check. For local development only. |
+| `WORKER_USER_AGENT` | `SitehealthBot/0.1` | User-Agent for requests to scanned sites; no personal data. |
+| `WORKER_HOST_CONCURRENCY` | `2` | Most requests in flight per host and port. |
+| `WORKER_HOST_DELAY_MS` | `500` | Minimum gap between request starts to one host and port. |
+
+Set the same token on the Drupal side:
+
+```php
+$settings['sitehealth_worker_token'] = getenv('SITEHEALTH_WORKER_TOKEN') ?: NULL;
+```
+
+For local development, put `SITEHEALTH_WORKER_TOKEN` (and optionally the
+`WORKER_*` overrides) in `.ddev/.env`; the worker service passes them through.
+Never commit that file.
+
+## Running
+
+The ddev service starts with `ddev start`:
+
+```sh
+ddev exec curl -s -o /dev/null -w '%{http_code}\n' http://web
+```
+
+To run the worker directly in the ddev web container:
+
+```sh
+ddev exec pnpm --filter sitehealth-worker start
+ddev exec pnpm --filter sitehealth-worker test
+ddev exec pnpm --filter sitehealth-worker typecheck
+```
+
+The worker claims a job, renews its lease every quarter of the lease time, and
+posts `completed` or `failed`. A lost lease (`409`) aborts the crawl and posts
+nothing. With no job it idles for five seconds; API errors use exponential
+backoff up to 60 seconds. `SIGTERM` and `SIGINT` abort and exit cleanly.
+
+## Crawling
+
+Requests use undici with a manual redirect limit of five hops. The SSRF guard
+is applied to every hop:
+
+- only `http` and `https`, no user info, URLs of at most 2048 characters;
+- the blocked IPv4/IPv6 ranges are ported from
+  `web/modules/custom/sitehealth_core/src/Favicon/FaviconFetcher.php` (keep both
+  lists in sync), including embedded IPv4 in IPv6 addresses; IPv6 is
+  deliberately stricter than the PHP guard and limited to global unicast
+  (`2000::/3`) after that handling;
+- the DNS check runs inside the Agent's `connect.lookup`, so the checked
+  address is the one connected to; IP literals are checked before the request;
+- redirect targets are checked before they are followed;
+- allow-listed host names skip the address check;
+- no proxy from the environment is used for site requests.
+
+`robots.txt` is read from the origin (4xx allows everything, 5xx or no response
+fails the crawl). Queue order is the base URL, sitemap URLs and then links in
+discovery order. Same-host URLs that are excluded or disallowed by robots.txt
+are never requested, including as redirect hops. Include/exclude patterns are
+prefix matches on path and query, where `*` spans any characters and `?` is one
+character.
+
+Limits: 20 seconds per request; 5 MB of HTML (truncated), 10 MB per sitemap and
+500 kB of robots.txt after decompression; 50 sitemap files and 50,000 sitemap
+URLs; the project's page limit; 10,000 link status targets; 20,000 broken
+links; at most two requests in flight per host with 500 ms between starts.

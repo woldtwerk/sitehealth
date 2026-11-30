@@ -73,11 +73,11 @@ final class CleanupHooks {
   }
 
   /**
-   * Deletes the page results and links of a scan run.
+   * Deletes the jobs, page results and links of a scan run.
    */
   #[Hook('sitehealth_scan_run_delete')]
   public function scanRunDelete(EntityInterface $scan_run): void {
-    foreach (['sitehealth_page_result', 'sitehealth_link'] as $table) {
+    foreach (['sitehealth_job', 'sitehealth_page_result', 'sitehealth_link'] as $table) {
       $this->database->delete($table)
         ->condition('scan_run_id', (int) $scan_run->id())
         ->execute();

@@ -22,9 +22,11 @@ abstract class SitehealthKernelTestBase extends KernelTestBase {
   protected static $modules = ['system', 'user', 'field', 'options', 'sitehealth_core'];
 
   /**
-   * The four custom tables.
+   * The five custom tables.
    */
-  protected const TABLES = ['sitehealth_page', 'sitehealth_page_result', 'sitehealth_issue', 'sitehealth_link'];
+  protected const TABLES = [
+    'sitehealth_page', 'sitehealth_page_result', 'sitehealth_issue', 'sitehealth_link', 'sitehealth_job',
+  ];
 
   /**
    * {@inheritdoc}
@@ -83,6 +85,31 @@ abstract class SitehealthKernelTestBase extends KernelTestBase {
     $run = ScanRun::create(['project' => $project->id()]);
     $run->save();
     return $run;
+  }
+
+  /**
+   * Creates a crawl job of a scan run.
+   *
+   * @return int
+   *   The job ID.
+   */
+  protected function createJob(
+    int $scan_run_id,
+    string $status = 'queued',
+    int $attempts = 0,
+    string $token = '',
+    int $expires = 0,
+  ): int {
+    return (int) $this->container->get('database')->insert('sitehealth_job')->fields([
+      'scan_run_id' => $scan_run_id,
+      'type' => 'crawl',
+      'status' => $status,
+      'attempts' => $attempts,
+      'lease_token' => $token,
+      'lease_expires' => $expires,
+      'created' => 1,
+      'changed' => 1,
+    ])->execute();
   }
 
   /**

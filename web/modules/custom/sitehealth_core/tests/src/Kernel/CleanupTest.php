@@ -19,6 +19,7 @@ final class CleanupTest extends SitehealthKernelTestBase {
   public function testProjectDelete(): void {
     $keep = $this->createProject('Keep');
     $keep_run = $this->createScanRun($keep);
+    $this->createJob((int) $keep_run->id());
     $keep_page = $this->insertRows((int) $keep->id(), (int) $keep_run->id(), '/keep');
 
     $project = $this->createProject('Delete');
@@ -28,6 +29,7 @@ final class CleanupTest extends SitehealthKernelTestBase {
     for ($i = 0; $i < 53; $i++) {
       $runs[] = $this->createScanRun($project);
     }
+    $this->createJob((int) $runs[0]->id());
     $this->insertRows($project_id, (int) $runs[0]->id(), '/a');
     $this->insertRows($project_id, (int) $runs[1]->id(), '/b');
     // A page without any run (its runs are gone) and a leftover result.
@@ -44,12 +46,14 @@ final class CleanupTest extends SitehealthKernelTestBase {
 
     $this->assertSame([], $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')
       ->getQuery()->accessCheck(FALSE)->condition('project', $project_id)->execute());
+    $this->assertSame(0, $this->countRows('sitehealth_job', 'scan_run_id', (int) $runs[0]->id()));
     foreach (['sitehealth_page', 'sitehealth_issue', 'sitehealth_link'] as $table) {
       $this->assertSame(0, $this->countRows($table, 'project_id', $project_id), $table);
     }
     $this->assertSame(0, $this->countRows('sitehealth_page_result', 'page_id', $orphan));
 
     $this->assertNotNull(ScanRun::load($keep_run->id()));
+    $this->assertSame(1, $this->countRows('sitehealth_job', 'scan_run_id', (int) $keep_run->id()));
     foreach (['sitehealth_page', 'sitehealth_issue', 'sitehealth_link'] as $table) {
       $this->assertSame(1, $this->countRows($table, 'project_id', (int) $keep->id()), $table);
     }
@@ -63,11 +67,15 @@ final class CleanupTest extends SitehealthKernelTestBase {
     $project = $this->createProject();
     $run = $this->createScanRun($project);
     $other = $this->createScanRun($project);
+    $this->createJob((int) $run->id());
+    $this->createJob((int) $other->id());
     $this->insertRows((int) $project->id(), (int) $run->id(), '/a');
     $this->insertRows((int) $project->id(), (int) $other->id(), '/b');
 
     $run->delete();
 
+    $this->assertSame(0, $this->countRows('sitehealth_job', 'scan_run_id', (int) $run->id()));
+    $this->assertSame(1, $this->countRows('sitehealth_job', 'scan_run_id', (int) $other->id()));
     $this->assertSame(0, $this->countRows('sitehealth_page_result', 'scan_run_id', (int) $run->id()));
     $this->assertSame(0, $this->countRows('sitehealth_link', 'scan_run_id', (int) $run->id()));
     $this->assertSame(1, $this->countRows('sitehealth_page_result', 'scan_run_id', (int) $other->id()));

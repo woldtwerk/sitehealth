@@ -1,4 +1,4 @@
-# Handoff: Sitehealth (state 2026-11-27)
+# Handoff: Sitehealth (state 2026-11-30)
 
 Internal UEBERBIT tool to scan websites (crawl, Lighthouse, axe, broken links)
 with projects, scores and trends. Spec: `docs/sitehealth-spec.md`. Shell/admin
@@ -10,9 +10,9 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 |---|---|---|
 | 1. Stack running | done | `bd63472`, `c316806`, `392ca0b` |
 | 2. Data model + access | done | `fd87072` |
-| 3. Worker API + crawl | **not started** | – |
+| 3. Worker API + crawl | done, see `misc/ai/plans/worker-api-crawl.md` | `feat: :sparkles: add the worker API and the crawl worker` |
 | 4. Lighthouse/axe, aggregation, Mercure events | not started | – |
-| 5. UI | shell, navigation, admin pages, projects list/forms done; dashboard, pages, issues, links, history are placeholders | `7c59d51`, `75280b4`, `d50467f` |
+| 5. UI | shell, navigation, admin pages, projects list/forms, favicon, project form island and toasts done; dashboard, pages, issues, links, history are placeholders | `7c59d51`, `75280b4`, `d50467f`, `f41e495` |
 | 6. Retention cron | not started | – |
 
 Other commits: `d160eac` (spec + plan), `9155002` (config export, 163 files).
@@ -72,11 +72,13 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 ## Open
 
 ### Waiting on Willi
-- `web/sites/default/settings.php` and `settings.env.dev.php` are untracked
-  (agents may not read them): check for secrets, commit if they belong in git.
-  `settings.php` must contain
-  `$settings['sdc_islands_ssr_secret'] = getenv('SDC_ISLANDS_SSR_SECRET') ?: NULL;`.
-- `.grok/` untracked: add to `.gitignore`?
+- `web/sites/default/settings.php` and `settings.env.dev.php` were pushed in
+  `f41e495` to the **public** repository (agents may not read them): check for
+  secrets and rotate any real one. `settings.php` must contain
+  `$settings['sdc_islands_ssr_secret'] = getenv('SDC_ISLANDS_SSR_SECRET') ?: NULL;`
+  and
+  `$settings['sitehealth_worker_token'] = getenv('SITEHEALTH_WORKER_TOKEN') ?: NULL;`.
+- `.grok/` was committed: remove it and add it to `.gitignore`?
 - Remove Canvas? Plan: own render element + vendored Astro island runtime
   (MIT) in `sdc_islands`, Canvas optional (woldtwerk still needs it), then
   uninstall `canvas`, `canvas_stark` and unused dependencies (confirm first).
@@ -84,17 +86,20 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   lazy island, commit there.
 
 ### Next work (recommended order)
-1. Spec step 3: worker API in Drupal (claim/lease/result, token from env,
-   `hash_equals`), TypeScript worker in `/worker` (Playwright image, ddev
-   service), crawler (sitemap, robots.txt, same-host links, broken links),
-   **SSRF protection** (block private/loopback IPs, dev allow-list for a
-   fixture site).
-2. Spec step 4: Lighthouse + axe jobs, storage, aggregation, Mercure events
+1. Spec step 4: Lighthouse + axe jobs, storage, aggregation, Mercure events
    (Drupal publishes; subscriber JWT cookie; client `EventSource` →
    `htmx.trigger`).
-3. Spec step 5 screens: dashboard, pages, issues, broken links, history
+2. Spec step 5 screens: dashboard, pages, issues, broken links, history
    (server-rendered tables, htmx).
-4. Spec step 6: retention cron.
+3. Spec step 6: retention cron.
+
+### Worker (step 3)
+- Start and stop scans with `ddev drush sitehealth:scan <project_id>` and
+  `sitehealth:scan-cancel <run_id>`. No button and no scheduler yet.
+- The token is `SITEHEALTH_WORKER_TOKEN` in `.ddev/.env`.
+- Step 4 needs its own SSRF protection for the browser (it resolves DNS
+  itself), and a successful crawl must then queue page audits instead of
+  completing the run.
 
 ### Known issues / tech debt
 - Member pages are `UNCACHEABLE` in Dynamic Page Cache (`user` context from

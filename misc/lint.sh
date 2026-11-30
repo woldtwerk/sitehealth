@@ -33,7 +33,7 @@ phpstan() {
 }
 
 js() {
-    pnpm exec eslint "web/{themes,modules}/custom/**/*.{ts,tsx,mts,js,mjs,vue}" --cache --no-error-on-unmatched-pattern
+    pnpm exec eslint "web/{themes,modules}/custom/**/*.{ts,tsx,mts,js,mjs,vue}" "worker/**/*.ts" --cache --no-error-on-unmatched-pattern
 }
 
 css() {

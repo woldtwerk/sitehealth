@@ -230,6 +230,49 @@ function sitehealth_core_schema(): array {
     ],
   ];
 
+  $schema['sitehealth_job'] = [
+    'description' => 'One unit of work of a scan run, leased by a worker and retried up to three times.',
+    'fields' => [
+      'id' => _sitehealth_core_column('serial', 'The job ID.'),
+      'scan_run_id' => _sitehealth_core_column('int', 'The sitehealth_scan_run ID.'),
+      'type' => _sitehealth_core_column('varchar', 'The job type, currently crawl.', ['length' => 16]),
+      'status' => _sitehealth_core_column(
+        'varchar',
+        'queued, leased, done or failed.',
+        ['length' => 16],
+      ),
+      'attempts' => _sitehealth_core_column(
+        'int',
+        'How often a worker has leased the job.',
+        ['size' => 'tiny', 'default' => 0],
+      ),
+      'lease_token' => _sitehealth_core_column(
+        'varchar',
+        'The token of the current lease, empty when there is none.',
+        ['length' => 64, 'default' => ''],
+      ),
+      'lease_expires' => _sitehealth_core_column(
+        'int',
+        'When the current lease expires.',
+        ['default' => 0],
+      ),
+      'error' => _sitehealth_core_column(
+        'varchar',
+        'The error of the last failed attempt or expired lease.',
+        ['length' => 255, 'default' => ''],
+      ),
+      'created' => _sitehealth_core_column('int', 'When the job was created.', ['default' => 0]),
+      'changed' => _sitehealth_core_column('int', 'When the job last changed.', ['default' => 0]),
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      // Expired lease release scans by status and expiry; a run's jobs are
+      // deleted with the run.
+      'status_lease_expires' => ['status', 'lease_expires'],
+      'scan_run_id' => ['scan_run_id'],
+    ],
+  ];
+
   return $schema;
 }
 
@@ -269,5 +312,96 @@ function _sitehealth_core_score(): array {
  */
 function sitehealth_core_update_11001(): void {
   $definition = \Drupal::service('entity_field.manager')->getFieldStorageDefinitions('sitehealth_project')['favicon'];
-  \Drupal::entityDefinitionUpdateManager()->installFieldStorageDefinition('favicon', 'sitehealth_project', 'sitehealth_core', $definition);
+  \Drupal::entityDefinitionUpdateManager()->installFieldStorageDefinition(
+    'favicon',
+    'sitehealth_project',
+    'sitehealth_core',
+    $definition,
+  );
+}
+
+/**
+ * Creates the table of worker jobs.
+ */
+function sitehealth_core_update_11002(): void {
+  // A copy of the definition in hook_schema(): an update must stay the same
+  // when the current schema changes later.
+  $schema = [
+    'description' => 'One unit of work of a scan run, leased by a worker and retried up to three times.',
+    'fields' => [
+      'id' => [
+        'type' => 'serial',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'The job ID.',
+      ],
+      'scan_run_id' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'description' => 'The sitehealth_scan_run ID.',
+      ],
+      'type' => [
+        'type' => 'varchar',
+        'length' => 16,
+        'not null' => TRUE,
+        'description' => 'The job type, currently crawl.',
+      ],
+      'status' => [
+        'type' => 'varchar',
+        'length' => 16,
+        'not null' => TRUE,
+        'description' => 'queued, leased, done or failed.',
+      ],
+      'attempts' => [
+        'type' => 'int',
+        'size' => 'tiny',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'How often a worker has leased the job.',
+      ],
+      'lease_token' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'The token of the current lease, empty when there is none.',
+      ],
+      'lease_expires' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the current lease expires.',
+      ],
+      'error' => [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'The error of the last failed attempt or expired lease.',
+      ],
+      'created' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the job was created.',
+      ],
+      'changed' => [
+        'type' => 'int',
+        'unsigned' => TRUE,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'When the job last changed.',
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'status_lease_expires' => ['status', 'lease_expires'],
+      'scan_run_id' => ['scan_run_id'],
+    ],
+  ];
+  \Drupal::database()->schema()->createTable('sitehealth_job', $schema);
 }

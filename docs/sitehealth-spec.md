@@ -128,7 +128,9 @@ Raw Lighthouse/axe reports: gzip in `private://`, last 5 per page.
   and posts results back. Expired leases are released; max 2 retries.
 - Auth: shared token from an environment variable on both sides, read via
   `getenv()` in `settings.php`, compared with `hash_equals()`. Worker routes only.
-- The worker performs **all** outbound requests; PHP makes none.
+- The worker performs **all** outbound requests; PHP makes none. One exception:
+  PHP fetches project favicons (`sitehealth_core`, `Favicon\FaviconFetcher`,
+  with its own SSRF guard).
 
 ### Jobs
 

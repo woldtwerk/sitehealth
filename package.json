@@ -33,7 +33,8 @@
   "lint-staged": {
     "web/{themes,modules}/custom/**/*.{ts,tsx,mts,js,mjs,vue}": "pnpm exec eslint --cache --fix",
     "web/themes/custom/**/*.css": "pnpm exec stylelint --fix",
-    "web/{themes,modules}/custom/**/*.{php,module,inc,install,test,profile,theme}": "./vendor/bin/phpcbf --standard=./phpcs.xml"
+    "web/{themes,modules}/custom/**/*.{php,module,inc,install,test,profile,theme}": "./vendor/bin/phpcbf --standard=./phpcs.xml",
+    "worker/**/*.ts": "pnpm exec eslint --cache --fix"
   },
   "devEngines": {
     "packageManager": {

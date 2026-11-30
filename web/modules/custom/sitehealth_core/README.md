@@ -1,12 +1,12 @@
 # Sitehealth core
 
-Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan_run` content entities, the four scan result tables) and who may see and start scans. It has no UI of its own and no worker API; the app screens are in `sitehealth_ui`, which uses the link templates and handlers below. The module is not named `sitehealth` because the app theme has that machine name, and Drupal refuses a module and a theme with the same name.
+Owns the data model of Sitehealth (the `sitehealth_project` and `sitehealth_scan_run` content entities, the custom tables) and who may see and start scans. It has no UI of its own; the app screens are in `sitehealth_ui`, which uses the link templates and handlers below. The module is not named `sitehealth` because the app theme has that machine name, and Drupal refuses a module and a theme with the same name.
 
 ## Functionality
 
 - `Project`: name, base URL, members, page limit, include/exclude patterns, schedule, desktop audit, owner. Base fields only, no bundles, no revisions, no Field UI.
 - `ScanRun`: project, status, trigger, timestamps, the four mean scores, page and issue counters, error.
-- Tables `sitehealth_page`, `sitehealth_page_result`, `sitehealth_issue`, `sitehealth_link` in `hook_schema()`.
+- Tables `sitehealth_page`, `sitehealth_page_result`, `sitehealth_issue`, `sitehealth_link` and `sitehealth_job` in `hook_schema()`.
 - Permissions, access handlers and `ProjectAccess` for listings.
 - Link templates on `Project`: `add-form` `/projects/add`, `edit-form` `/projects/{sitehealth_project}/settings`, `delete-form` `/projects/{sitehealth_project}/delete` (routes from core's `DefaultHtmlRouteProvider`, made app pages by `sitehealth_ui`) and `collection` `/projects` (its route `entity.sitehealth_project.collection` is `sitehealth_ui`'s list page; core's delete form redirects there). No `canonical`: the dashboard is a `sitehealth_ui` route with `{project}`.
 - Cleanup of everything that hangs off a deleted project or scan run.
@@ -45,12 +45,35 @@ No table has a foreign key (the Schema API has none); `CleanupHooks` deletes the
 | `sitehealth_issue`      | Unique `hash` (identity: project, page, rule, selector). `(project_id, status)` and `(project_id, rule_id)` for the issue filters, `page_id` for a page's issues.                                    |
 | `sitehealth_link`       | `(scan_run_id, http_status)` for the broken links of a run, `source_page_id` for a page, `project_id` for the project delete.                                                                        |
 | `sitehealth_scan_run`   | `(project, status, created)` (`ScanRunStorageSchema`): latest run, active run and history of one project. Core's own single-column indexes stay.                                                      |
+| `sitehealth_job`        | `(status, lease_expires)` for expired lease release, `(scan_run_id)` for the jobs of a run and their deletion with it.                                                                               |
 
 Scores are `numeric(5,2)` and nullable: a missing score is not 0. The scan run's scores are means over the successful pages and stay empty until the run completes. Decimals come back from the entity API as strings.
 
+## Worker API and scans
+
+A scan is started by `ScanManager::start()`, from `drush sitehealth:scan <project_id>` for now (a button and a scheduler come later). There is at most one `queued` or `running` run per project; the check and the insert of the run plus its single crawl job are locked with `sitehealth_scan:{project id}` and happen in one transaction. A second start throws `ActiveScanException`. `ScanManager::cancel()` deletes the jobs first and then marks a still active run `cancelled`, so a worker that is crawling cannot store a result afterwards. Access (`scan` on the project) is the caller's job. A run with no worker can be released with `drush sitehealth:scan-cancel <run_id>`; it drops the run's jobs and marks it `cancelled`.
+
+The worker pulls jobs; PHP makes no outbound requests to scanned sites. Add the shared token to `settings.php` (never commit it):
+
+```php
+$settings['sitehealth_worker_token'] = getenv('SITEHEALTH_WORKER_TOKEN') ?: NULL;
+```
+
+All three routes are `POST`, take JSON, require `Authorization: Bearer <token>` and are uncacheable; without a configured token, or with a wrong or missing one, they answer `403`. The token is compared with `hash_equals()` and never logged.
+
+| Route                              | Body                                        | Answers                                                       |
+| ---------------------------------- | ------------------------------------------- | ------------------------------------------------------------- |
+| `/api/worker/claim`                | `{}`                                        | `200` with one job, `204` when the queue is empty              |
+| `/api/worker/jobs/{job}/heartbeat` | `{"leaseToken":"…"}`                        | `200` with `leaseSeconds`, `409` when the lease is lost        |
+| `/api/worker/jobs/{job}/result`    | `{"leaseToken":"…","status":"completed",…}` | `204` stored, `400`, `409`, `413`, `422`                       |
+
+A claim releases up to 50 expired leases first, then takes the oldest `queued` job with a conditional update. A lease is 120 seconds and a heartbeat extends it; the worker sends one every 30 seconds. A job may be leased three times: an expired lease or a reported failure requeues it while `attempts < 3`, otherwise the job and its run become `failed` with an error and a finish time. Jobs of a run that is no longer active are deleted when claimed.
+
+A successful crawl result is checked before anything is written. Between 1 and `page_limit` distinct pages, each on the host and port of the project's base URL, plus at most 20000 broken links whose source is one of those pages; invalid content is `422` and stores nothing. Storing then runs in one transaction: the job becomes `done` only if its token still matches, the run must still be `running` (`409` otherwise), all pages of the project go inactive and the reported ones are re-activated or inserted in chunks of 500 with one `UPDATE` and one multi-row `INSERT` each, open issues of inactive pages become `gone`, the broken links are inserted in chunks with their source page IDs looked up by URL hash, and the run becomes `completed` with `pages_total`. Scores, `pages_ok` and `pages_failed` are set by the later audit steps, not by a crawl.
+
 ## Cleanup (`Hook\CleanupHooks`)
 
-- Deleting a scan run deletes its `sitehealth_page_result` and `sitehealth_link` rows.
+- Deleting a scan run deletes its `sitehealth_job`, `sitehealth_page_result` and `sitehealth_link` rows.
 - Deleting a project deletes its scan runs through the entity storage, 50 per chunk (so the run delete hook above applies and memory stays flat), then its page results (found through its pages), links, issues and pages with one `DELETE` per table. Issues and pages are not touched by a run delete: they belong to the project.
 - The project delete is not one transaction. If it stops half-way, deleting the project again is not possible (it is gone); the leftovers are rows that no query reaches. Retention (a later step) can sweep orphans.
 

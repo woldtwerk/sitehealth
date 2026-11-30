@@ -2,6 +2,7 @@ packages:
   - 'web/themes/custom/*'
   - 'web/modules/custom/*'
   - 'web/modules/custom/*/modules/*'
+  - 'worker'
 
 allowBuilds:
   # Ships prebuilt binaries; its install script only rebuilds from source.

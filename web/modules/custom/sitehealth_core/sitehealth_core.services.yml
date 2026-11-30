@@ -16,3 +16,13 @@ services:
     arguments:
       $logger: '@logger.channel.sitehealth'
   Drupal\sitehealth_core\Favicon\FaviconStore: ~
+
+  # Scans, worker jobs and their results.
+  Drupal\sitehealth_core\Scan\ScanManager:
+    arguments:
+      $lock: '@lock'
+  Drupal\sitehealth_core\Scan\JobQueue: ~
+  Drupal\sitehealth_core\Scan\CrawlResultStore: ~
+  Drupal\sitehealth_core\Access\WorkerTokenAccessCheck:
+    tags:
+      - { name: access_check, applies_to: _sitehealth_worker_token, needs_incoming_request: TRUE }

@@ -1,0 +1,34 @@
+# The worker API. All routes are POST, token authenticated and uncacheable.
+# There is no session and no CSRF token: the bearer token is the only
+# credential, checked by WorkerTokenAccessCheck on every request.
+sitehealth_core.worker_claim:
+  path: /api/worker/claim
+  defaults:
+    _controller: '\Drupal\sitehealth_core\Controller\WorkerController::claim'
+  requirements:
+    _sitehealth_worker_token: 'TRUE'
+  methods: [POST]
+  options:
+    no_cache: TRUE
+
+sitehealth_core.worker_heartbeat:
+  path: /api/worker/jobs/{job}/heartbeat
+  defaults:
+    _controller: '\Drupal\sitehealth_core\Controller\WorkerController::heartbeat'
+  requirements:
+    _sitehealth_worker_token: 'TRUE'
+    job: '\d+'
+  methods: [POST]
+  options:
+    no_cache: TRUE
+
+sitehealth_core.worker_result:
+  path: /api/worker/jobs/{job}/result
+  defaults:
+    _controller: '\Drupal\sitehealth_core\Controller\WorkerController::result'
+  requirements:
+    _sitehealth_worker_token: 'TRUE'
+    job: '\d+'
+  methods: [POST]
+  options:
+    no_cache: TRUE
