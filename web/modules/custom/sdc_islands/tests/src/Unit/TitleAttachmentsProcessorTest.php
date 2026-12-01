@@ -56,13 +56,20 @@ final class TitleAttachmentsProcessorTest extends UnitTestCase {
       'html_head' => [TitleAttachmentsProcessor::attachment('Last'), TitleAttachmentsProcessor::attachment('First')],
     ]);
     $processor->processAttachments($page);
-    $this->assertSame('<html><head><title>Last</title></head><body><svg><title>Icon</title></svg></body></html>', $page->getContent());
+    $this->assertSame(
+      '<html><head><title>Last</title></head><body><svg><title>Icon</title></svg></body></html>',
+      $page->getContent()
+    );
 
     // Without an island title of its own, the page takes the placeholder's.
     $page = new HtmlResponse($html);
     $page->setAttachments(['html_response_attachment_placeholders' => ['head' => '<head-placeholder>']]);
     $processor->processAttachments($page);
-    $this->assertSame('<html><head><title>&lt;b&gt;Placeholder&lt;/b&gt; &amp; co</title></head><body><svg><title>Icon</title></svg></body></html>', $page->getContent());
+    $this->assertSame(
+      '<html><head><title>&lt;b&gt;Placeholder&lt;/b&gt; &amp; co</title></head><body>'
+      . '<svg><title>Icon</title></svg></body></html>',
+      $page->getContent()
+    );
 
     // A response without a head placeholder (htmx fragment, BigPipe
     // replacement) or without a <title> in its head stays as it is.

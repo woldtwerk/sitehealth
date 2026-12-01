@@ -75,10 +75,13 @@ final class SsrBudget implements EventSubscriberInterface {
     }
     if (!$this->logged) {
       $this->logged = TRUE;
-      $this->logger->warning('This page spent @spent s in server rendering, its budget is @budget s; the remaining islands render client-only.', [
-        '@spent' => round($this->spent, 2),
-        '@budget' => $budget,
-      ]);
+      $this->logger->warning(
+        'This page spent @spent s in server rendering, its budget is @budget s; the remaining islands render client-only.',
+        [
+          '@spent' => round($this->spent, 2),
+          '@budget' => $budget,
+        ]
+      );
     }
     return TRUE;
   }

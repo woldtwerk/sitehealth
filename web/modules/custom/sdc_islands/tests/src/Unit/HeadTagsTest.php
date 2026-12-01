@@ -71,7 +71,10 @@ final class HeadTagsTest extends UnitTestCase {
     // The title never becomes an html_head element (it only sets the page
     // title on opt-in); the comment is printed as filtered markup.
     $items = HeadTags::htmlHead($tags);
-    $this->assertSame(['meta', 'meta', 'link', 'script', NULL], array_map(static fn(array $item): mixed => $item[0]['#tag'] ?? NULL, $items));
+    $this->assertSame(
+      ['meta', 'meta', 'link', 'script', NULL],
+      array_map(static fn(array $item): mixed => $item[0]['#tag'] ?? NULL, $items)
+    );
     $this->assertSame('<!--1x2y3z-->', (string) $items[4][0]['#context']['comment']);
   }
 

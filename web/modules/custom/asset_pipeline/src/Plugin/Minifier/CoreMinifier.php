@@ -53,7 +53,10 @@ final class CoreMinifier extends MinifierBase {
    * {@inheritdoc}
    */
   public function minify(string $data, string $type, string $path): string {
-    throw new MinifierException("Drupal core minifies in its own optimizer; assets selected for 'core' are never passed to a minifier plugin.");
+    throw new MinifierException(
+      "Drupal core minifies in its own optimizer; assets selected for "
+      . "'core' are never passed to a minifier plugin."
+    );
   }
 
 }

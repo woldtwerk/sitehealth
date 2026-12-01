@@ -65,7 +65,9 @@ final class PackageVendorHooks {
         continue;
       }
       $key = $matches[1] . '|' . $matches[2];
-      $base = \array_key_exists($key, $bases) ? $bases[$key] : ($bases[$key] = $this->packageVendor->vendor($matches[1], $matches[2]));
+      $base = \array_key_exists($key, $bases)
+        ? $bases[$key]
+        : ($bases[$key] = $this->packageVendor->vendor($matches[1], $matches[2]));
       if ($base === NULL) {
         unset($entries[$specifier]);
         continue;

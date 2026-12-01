@@ -22,7 +22,7 @@ final class ImportMapTestHooks {
   ) {}
 
   /**
-   * Adds the entries of renderer "one" and "two", the way a renderer module does.
+   * Adds the entries of renderers "one" and "two", as a module does.
    *
    * @param array{imports: array<string, string>, scopes: array<string, array<string, string>>} $import_map
    *   The map, by reference.

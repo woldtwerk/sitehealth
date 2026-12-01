@@ -70,7 +70,8 @@ function hook_sdc_islands_client_directive_info_alter(array &$definitions): void
  *
  * Every full HTML page gets the map for NULL, so islands that htmx swaps in
  * later find their imports: add the entries of every renderer for NULL.
- * The result is cached in cache.data (tags 'library_info' and the asset build's).
+ * The result is cached in cache.data (tags 'library_info' and the asset
+ * build's).
  *
  * The map is read per element, so implementations should be cheap and must not
  * vary by request: entries may only change with an asset build (covered by

@@ -44,7 +44,9 @@ final class TailwindSourcesTest extends UnitTestCase {
     }
     $files = [
       'test_theme.info.yml' => "name: Test theme\n",
-      'src/css/main.css' => "@import \"tailwindcss\";\n@import \"./prose.css\";\n@source \"../../templates\";\n@source not \"../../templates/ignored\";\n@source \"../../../../../../outside.txt\";\n",
+      'src/css/main.css' => "@import \"tailwindcss\";\n@import \"./prose.css\";\n"
+      . "@source \"../../templates\";\n@source not \"../../templates/ignored\";\n"
+      . "@source \"../../../../../../outside.txt\";\n",
       'src/css/prose.css' => ".prose { color: red; }\n",
       'src/css/plain.css' => "body { color: red; }\n",
       'src/js/x.js' => "console.log('x');\n",

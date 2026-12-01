@@ -97,7 +97,11 @@ final class CircuitBreakerTest extends UnitTestCase {
    * Starts a main request for a breaker, as the kernel does.
    */
   private function newRequest(CircuitBreaker $breaker): void {
-    $breaker->onRequest(new RequestEvent($this->createMock(HttpKernelInterface::class), new Request(), HttpKernelInterface::MAIN_REQUEST));
+    $breaker->onRequest(new RequestEvent(
+      $this->createMock(HttpKernelInterface::class),
+      new Request(),
+      HttpKernelInterface::MAIN_REQUEST
+    ));
   }
 
 }

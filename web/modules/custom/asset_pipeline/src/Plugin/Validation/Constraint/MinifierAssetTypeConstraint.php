@@ -65,7 +65,10 @@ final class MinifierAssetTypeConstraint extends SymfonyConstraint implements Con
     \assert($minifiers instanceof MinifierPluginManager);
     $asset_type = $configuration['assetType'] ?? NULL;
     if (!\is_string($asset_type)) {
-      throw new MissingOptionsException(\sprintf('The option "assetType" must be set for constraint "%s".', static::class), ['assetType']);
+      throw new MissingOptionsException(
+        \sprintf('The option "assetType" must be set for constraint "%s".', static::class),
+        ['assetType']
+      );
     }
     return new static($minifiers, $asset_type);
   }

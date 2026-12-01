@@ -73,14 +73,18 @@ final class RequirementsHooks {
       $configured = $this->minifiers->getConfiguredPluginId($type);
       $minifier = $this->minifiers->createMinifier($this->minifiers->getActivePluginId($type));
       $fallback = $configured !== $minifier->getPluginId();
+      $description = $fallback
+        ? $this->t(
+          'The configured minifier "@configured" is missing or not available, so Drupal core minifies instead.',
+          ['@configured' => $configured]
+        )
+        : $this->t('Configured on <a href=":url">the performance page</a>.', [
+          ':url' => Url::fromRoute('system.performance_settings')->toString(),
+        ]);
       $requirements['asset_pipeline_minifier_' . $type] = [
         'title' => $type === 'css' ? $this->t('Asset pipeline: CSS minifier') : $this->t('Asset pipeline: JavaScript minifier'),
         'value' => $minifier->label(),
-        'description' => $fallback
-          ? $this->t('The configured minifier "@configured" is missing or not available, so Drupal core minifies instead.', ['@configured' => $configured])
-          : $this->t('Configured on <a href=":url">the performance page</a>.', [
-            ':url' => Url::fromRoute('system.performance_settings')->toString(),
-          ]),
+        'description' => $description,
         'severity' => $fallback ? RequirementSeverity::Warning : RequirementSeverity::Info,
       ];
       $requirements += $minifier->getRequirements();
@@ -127,7 +131,10 @@ final class RequirementsHooks {
           '@id' => $manifest->buildId,
           '@count' => \count($failed),
         ]),
-        'description' => $this->t('@sources are left out of pages. Check the log and run "drush asset-pipeline:build".', ['@sources' => implode(', ', $failed)]),
+        'description' => $this->t(
+          '@sources are left out of pages. Check the log and run "drush asset-pipeline:build".',
+          ['@sources' => implode(', ', $failed)]
+        ),
         'severity' => RequirementSeverity::Error,
       ];
     }

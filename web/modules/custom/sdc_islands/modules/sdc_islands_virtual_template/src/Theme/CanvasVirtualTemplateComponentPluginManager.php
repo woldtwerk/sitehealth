@@ -15,7 +15,7 @@ use Drupal\canvas\Plugin\ComponentPluginManager;
  *
  * @see \Drupal\sdc_islands_virtual_template\Theme\VirtualTemplateDefinitionTrait
  *
- * @phpstan-ignore classExtendsInternalClass.classExtendsInternalClass (Canvas swaps the SDC manager class, so virtual templates must subclass Canvas' manager.)
+ * @phpstan-ignore classExtendsInternalClass.classExtendsInternalClass
  */
 final class CanvasVirtualTemplateComponentPluginManager extends ComponentPluginManager {
 

@@ -54,13 +54,30 @@ final class LibraryImportMapProcessor {
    * @phpstan-param array<array-key, mixed> $importmap
    * @phpstan-return ImportMapSections
    */
-  public function processImportMapDefinition(array $importmap, string $id, string $extension, string $path, int|string $version): array {
+  public function processImportMapDefinition(
+    array $importmap,
+    string $id,
+    string $extension,
+    string $path,
+    int|string $version,
+  ): array {
     foreach (array_keys($importmap) as $key) {
       if (!\in_array($key, ['imports', 'scopes', 'integrity'], TRUE)) {
-        throw new \UnexpectedValueException(sprintf("Unknown key '%s' in the importmap definition of the library %s/%s. Only the keys 'imports', 'scopes' and 'integrity' are allowed.", $key, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "Unknown key '%s' in the importmap definition of the library %s/%s. "
+          . "Only the keys 'imports', 'scopes' and 'integrity' are allowed.",
+          $key,
+          $extension,
+          $id
+        ));
       }
       if (!\is_array($importmap[$key])) {
-        throw new \UnexpectedValueException(sprintf("The '%s' key of the importmap definition of the library %s/%s must be an array.", $key, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "The '%s' key of the importmap definition of the library %s/%s must be an array.",
+          $key,
+          $extension,
+          $id
+        ));
       }
     }
     /** @var array{imports?: array<array-key, mixed>, scopes?: array<array-key, mixed>, integrity?: array<array-key, mixed>} $importmap */
@@ -71,10 +88,19 @@ final class LibraryImportMapProcessor {
     foreach ($importmap['scopes'] ?? [] as $scope => $entries) {
       $scope = (string) $scope;
       if ($scope === '') {
-        throw new \UnexpectedValueException(sprintf('The importmap definition of the library %s/%s contains an empty scope.', $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          'The importmap definition of the library %s/%s contains an empty scope.',
+          $extension,
+          $id
+        ));
       }
       if (!\is_array($entries)) {
-        throw new \UnexpectedValueException(sprintf("The entries of scope '%s' in the importmap definition of the library %s/%s must be an array.", $scope, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "The entries of scope '%s' in the importmap definition of the library %s/%s must be an array.",
+          $scope,
+          $extension,
+          $id
+        ));
       }
       // A scope resolves like an entry: relative to the extension, or an
       // absolute path or URL.
@@ -83,7 +109,12 @@ final class LibraryImportMapProcessor {
     }
     foreach ($importmap['integrity'] ?? [] as $url => $integrity) {
       if (!\is_string($integrity) || $integrity === '') {
-        throw new \UnexpectedValueException(sprintf("The integrity metadata for '%s' in the importmap definition of the library %s/%s must be a non-empty string.", (string) $url, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "The integrity metadata for '%s' in the importmap definition of the library %s/%s must be a non-empty string.",
+          (string) $url,
+          $extension,
+          $id
+        ));
       }
       [$data, $external] = $this->resolveSource((string) $url, $path);
       $processed['integrity'][$data] = [
@@ -119,30 +150,63 @@ final class LibraryImportMapProcessor {
     foreach ($entries as $specifier => $entry) {
       $specifier = (string) $specifier;
       if ($specifier === '') {
-        throw new \UnexpectedValueException(sprintf('The importmap definition of the library %s/%s contains an empty module specifier.', $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          'The importmap definition of the library %s/%s contains an empty module specifier.',
+          $extension,
+          $id
+        ));
       }
       // Defaults to TRUE, like the 'cache' option of a JavaScript asset.
       $cache = TRUE;
       $source = $entry;
       if (\is_array($entry)) {
         if (!isset($entry['path'])) {
-          throw new \UnexpectedValueException(sprintf("The value of the module specifier '%s' in the importmap definition of the library %s/%s must be a non-empty string, or a mapping with a 'path' key.", $specifier, $extension, $id));
+          throw new \UnexpectedValueException(sprintf(
+            "The value of the module specifier '%s' in the importmap definition of the library "
+            . "%s/%s must be a non-empty string, or a mapping with a 'path' key.",
+            $specifier,
+            $extension,
+            $id
+          ));
         }
         $extra_keys = array_diff(array_keys($entry), ['path', 'cache']);
         if ($extra_keys) {
-          throw new \UnexpectedValueException(sprintf("The value of the module specifier '%s' in the importmap definition of the library %s/%s has unknown keys (%s). Only the keys 'path' and 'cache' are allowed.", $specifier, $extension, $id, implode(', ', $extra_keys)));
+          throw new \UnexpectedValueException(sprintf(
+            "The value of the module specifier '%s' in the importmap definition of the library "
+            . "%s/%s has unknown keys (%s). Only the keys 'path' and 'cache' are allowed.",
+            $specifier,
+            $extension,
+            $id,
+            implode(', ', $extra_keys)
+          ));
         }
         if (\array_key_exists('cache', $entry) && !\is_bool($entry['cache'])) {
-          throw new \UnexpectedValueException(sprintf("The 'cache' key of the module specifier '%s' in the importmap definition of the library %s/%s must be a boolean.", $specifier, $extension, $id));
+          throw new \UnexpectedValueException(sprintf(
+            "The 'cache' key of the module specifier '%s' in the importmap definition of the library %s/%s must be a boolean.",
+            $specifier,
+            $extension,
+            $id
+          ));
         }
         $cache = $entry['cache'] ?? TRUE;
         $source = $entry['path'];
       }
       if (!\is_string($source) || $source === '') {
-        throw new \UnexpectedValueException(sprintf("The value of the module specifier '%s' in the importmap definition of the library %s/%s must be a non-empty string.", $specifier, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "The value of the module specifier '%s' in the importmap definition of the library %s/%s must be a non-empty string.",
+          $specifier,
+          $extension,
+          $id
+        ));
       }
       if (str_ends_with($specifier, '/') && !str_ends_with($source, '/')) {
-        throw new \UnexpectedValueException(sprintf("The module specifier '%s' in the importmap definition of the library %s/%s ends with a slash, so its value must also end with a slash.", $specifier, $extension, $id));
+        throw new \UnexpectedValueException(sprintf(
+          "The module specifier '%s' in the importmap definition of the library %s/%s "
+          . 'ends with a slash, so its value must also end with a slash.',
+          $specifier,
+          $extension,
+          $id
+        ));
       }
       [$data, $external] = $this->resolveSource($source, $path);
       $processed[$specifier] = [

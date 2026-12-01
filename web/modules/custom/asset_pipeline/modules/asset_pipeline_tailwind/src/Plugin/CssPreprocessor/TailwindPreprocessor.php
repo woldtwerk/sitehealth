@@ -85,7 +85,12 @@ final class TailwindPreprocessor extends CssPreprocessorBase implements BuildAwa
     $settings = $container->get('settings');
     $logger = $container->get('logger.channel.asset_pipeline');
     $app_root = $container->getParameter('app.root');
-    \assert($sources instanceof TailwindSources && $settings instanceof Settings && $logger instanceof LoggerInterface && \is_string($app_root));
+    \assert(
+      $sources instanceof TailwindSources
+      && $settings instanceof Settings
+      && $logger instanceof LoggerInterface
+      && \is_string($app_root)
+    );
     return new static($configuration, $plugin_id, $plugin_definition, $sources, $settings, $logger, $app_root);
   }
 
@@ -131,13 +136,18 @@ final class TailwindPreprocessor extends CssPreprocessorBase implements BuildAwa
    */
   public function getRequirements(): array {
     $binary = $this->binary();
+    $description = $binary !== NULL ? $this->t(
+      'Tailwind sources are compiled by "drush asset-pipeline:build" with @binary.',
+      ['@binary' => $binary]
+    ) : $this->t(
+      "The Tailwind CLI is missing, so Tailwind sources are left out of pages. Run pnpm install, or set \$settings['@setting'].",
+      ['@setting' => self::BINARY_SETTING]
+    );
     return [
       'asset_pipeline_tailwind' => [
         'title' => $this->t('Asset pipeline: Tailwind CSS'),
         'value' => $binary !== NULL ? $this->t('Tailwind CLI found') : $this->t('Not found'),
-        'description' => $binary !== NULL
-          ? $this->t('Tailwind sources are compiled by "drush asset-pipeline:build" with @binary.', ['@binary' => $binary])
-          : $this->t("The Tailwind CLI is missing, so Tailwind sources are left out of pages. Run pnpm install, or set \$settings['@setting'].", ['@setting' => self::BINARY_SETTING]),
+        'description' => $description,
         'severity' => $binary !== NULL ? RequirementSeverity::Info : RequirementSeverity::Error,
       ],
     ];
@@ -186,7 +196,13 @@ final class TailwindPreprocessor extends CssPreprocessorBase implements BuildAwa
     $file = $request->rootDirectory . '/' . $source;
     $cwd = $this->sources->findExtensionRoot($file);
     // No --minify: the CSS minifier of the site minifies the result.
-    $result = StdioProcess::run([$binary, '--input', $file, '--cwd', $cwd], '', $cwd, StdioProcess::minimalEnvironment(), $request->timeout);
+    $result = StdioProcess::run(
+      [$binary, '--input', $file, '--cwd', $cwd],
+      '',
+      $cwd,
+      StdioProcess::minimalEnvironment(),
+      $request->timeout
+    );
     $error = match (TRUE) {
       $result === NULL => 'the Tailwind CLI could not be started',
       $result[2] === NULL => \sprintf('the Tailwind CLI did not finish within %.0f s', $request->timeout),

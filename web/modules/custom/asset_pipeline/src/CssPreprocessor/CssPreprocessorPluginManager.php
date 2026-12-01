@@ -32,8 +32,18 @@ class CssPreprocessorPluginManager extends DefaultPluginManager {
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
    *   The module handler, for the alter hook.
    */
-  public function __construct(\Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
-    parent::__construct('Plugin/CssPreprocessor', $namespaces, $module_handler, CssPreprocessorInterface::class, CssPreprocessor::class);
+  public function __construct(
+    \Traversable $namespaces,
+    CacheBackendInterface $cache_backend,
+    ModuleHandlerInterface $module_handler,
+  ) {
+    parent::__construct(
+      'Plugin/CssPreprocessor',
+      $namespaces,
+      $module_handler,
+      CssPreprocessorInterface::class,
+      CssPreprocessor::class,
+    );
     $this->alterInfo('asset_pipeline_css_preprocessor_info');
     $this->setCacheBackend($cache_backend, 'asset_pipeline_css_preprocessor_plugins');
   }
@@ -70,7 +80,8 @@ class CssPreprocessorPluginManager extends DefaultPluginManager {
   public function getAggregationPreprocessors(): array {
     return array_values(array_filter(
       $this->getPreprocessors(),
-      static fn(CssPreprocessorInterface $preprocessor): bool => !$preprocessor instanceof BuildAwareInterface && $preprocessor->isAvailable(),
+      static fn(CssPreprocessorInterface $preprocessor): bool => !$preprocessor instanceof BuildAwareInterface
+        && $preprocessor->isAvailable(),
     ));
   }
 
@@ -100,7 +111,9 @@ class CssPreprocessorPluginManager extends DefaultPluginManager {
    */
   public function hasBuildAwarePreprocessors(): bool {
     foreach ($this->getDefinitions() as $id => $definition) {
-      if (\is_array($definition) && is_a(DefaultFactory::getPluginClass((string) $id, $definition), BuildAwareInterface::class, TRUE)) {
+      if (\is_array($definition)
+        && is_a(DefaultFactory::getPluginClass((string) $id, $definition), BuildAwareInterface::class, TRUE)
+      ) {
         return TRUE;
       }
     }

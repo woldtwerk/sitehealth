@@ -56,11 +56,16 @@ final class IslandModules implements TrustedCallbackInterface {
     // Canvas' default inner HTML loads its renderer with blocking="render",
     // also when the island names another renderer. SSR markup replaces it.
     $renderer = $context['__aie_renderer'] ?? NULL;
-    if (\is_string($renderer) && \is_string($element['#inner_html'] ?? NULL) && str_contains($element['#inner_html'], '__aie_renderer')) {
+    if (\is_string($renderer)
+      && \is_string($element['#inner_html'] ?? NULL)
+      && str_contains($element['#inner_html'], '__aie_renderer')
+    ) {
       $modules[] = $renderer;
     }
     if ($modules !== []) {
-      BubbleableMetadata::createFromRenderArray($element)->addAttachments(['sdc_islands_modules' => array_values(array_unique($modules))])->applyTo($element);
+      BubbleableMetadata::createFromRenderArray($element)
+        ->addAttachments(['sdc_islands_modules' => array_values(array_unique($modules))])
+        ->applyTo($element);
     }
     return $element;
   }

@@ -141,7 +141,10 @@ final class BinaryEsbuild implements EsbuildInterface {
    */
   private function run(array $args, string $input, float $timeout, ?string $cwd = NULL): string {
     if (!$this->isAvailable()) {
-      throw new EsbuildException(\sprintf('The esbuild binary "%s" is missing or not executable; run pnpm install or set $settings[\'asset_pipeline_esbuild\'].', $this->path()));
+      throw new EsbuildException(\sprintf(
+        'The esbuild binary "%s" is missing or not executable; run pnpm install or set $settings[\'asset_pipeline_esbuild\'].',
+        $this->path()
+      ));
     }
     $process = new Process($args, $cwd ?? $this->appRoot, StdioProcess::minimalEnvironment(), $input, $timeout);
     try {

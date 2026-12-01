@@ -103,13 +103,20 @@ final readonly class BuildResult {
       $file = $relative($key);
       $imports[$file] = [];
       foreach (\is_array($output['imports'] ?? NULL) ? $output['imports'] : [] as $import) {
-        if (\is_array($import) && empty($import['external']) && ($import['kind'] ?? '') === 'import-statement' && \is_string($import['path'] ?? NULL)) {
+        if (\is_array($import)
+          && empty($import['external'])
+          && ($import['kind'] ?? '') === 'import-statement'
+          && \is_string($import['path'] ?? NULL)
+        ) {
           $imports[$file][] = $relative($import['path']);
         }
       }
       // The sources the output bundles; with the import graph they tell
       // which sources an entry runs (Manifest::sources()).
-      $sources[$file] = array_values(array_filter(array_map(self::inputPath(...), array_keys(\is_array($output['inputs'] ?? NULL) ? $output['inputs'] : []))));
+      $sources[$file] = array_values(array_filter(array_map(
+        self::inputPath(...),
+        array_keys(\is_array($output['inputs'] ?? NULL) ? $output['inputs'] : [])
+      )));
       if (\is_string($output['entryPoint'] ?? NULL)) {
         $entry = ltrim(preg_replace('#^\./#', '', $output['entryPoint']) ?? '', '/');
         $entries[$entry] = $file;
@@ -125,7 +132,10 @@ final readonly class BuildResult {
       }
     }
 
-    $inputs = array_values(array_filter(array_map(self::inputPath(...), array_keys(\is_array($metafile['inputs'] ?? NULL) ? $metafile['inputs'] : []))));
+    $inputs = array_values(array_filter(array_map(
+      self::inputPath(...),
+      array_keys(\is_array($metafile['inputs'] ?? NULL) ? $metafile['inputs'] : [])
+    )));
     return new self($entries, $imports, $inputs, [], $styles, $sources);
   }
 

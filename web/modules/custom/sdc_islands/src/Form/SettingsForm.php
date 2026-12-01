@@ -114,7 +114,14 @@ final class SettingsForm extends ConfigFormBase {
     ];
 
     $this->pluginRadios($form, $form_state, 'transport', $this->t('Transport'), $this->t('How Drupal reaches the runtime. The sidecar is the production transport; the others exist for measurement and one-off work.'), $this->transportPlugins());
-    $this->pluginRadios($form, $form_state, 'runtime', $this->t('Runtime'), $this->t('The JavaScript runtime that executes the server renderers.'), $this->runtimePlugins());
+    $this->pluginRadios(
+      $form,
+      $form_state,
+      'runtime',
+      $this->t('Runtime'),
+      $this->t('The JavaScript runtime that executes the server renderers.'),
+      $this->runtimePlugins()
+    );
 
     $form['minifiers'] = [
       '#type' => 'item',
@@ -179,7 +186,14 @@ final class SettingsForm extends ConfigFormBase {
    * @param array<string, \Drupal\sdc_islands\SsrTransport\SsrTransportInterface|\Drupal\sdc_islands\SsrRuntime\SsrRuntimeInterface> $plugins
    *   The plugins, keyed by ID.
    */
-  private function pluginRadios(array &$form, FormStateInterface $form_state, string $key, \Stringable $title, \Stringable $description, array $plugins): void {
+  private function pluginRadios(
+    array &$form,
+    FormStateInterface $form_state,
+    string $key,
+    \Stringable $title,
+    \Stringable $description,
+    array $plugins,
+  ): void {
     $options = [];
     $radio_descriptions = [];
     $settings = ['#tree' => TRUE];

@@ -168,7 +168,12 @@ final class TailwindSources {
    */
   private function parseCssDependencies(string $root, string $contents, string $directory): array {
     $dependencies = [];
-    preg_match_all('/@import\s+(?:"([^"]+)"|\'([^\']+)\')[^;]*;|@reference\s+(?:"([^"]+)"|\'([^\']+)\')/', $contents, $matches, PREG_SET_ORDER);
+    preg_match_all(
+      '/@import\s+(?:"([^"]+)"|\'([^\']+)\')[^;]*;|@reference\s+(?:"([^"]+)"|\'([^\']+)\')/',
+      $contents,
+      $matches,
+      PREG_SET_ORDER
+    );
     foreach ($matches as $match) {
       $specifier = '';
       foreach ([1, 2, 3, 4] as $index) {

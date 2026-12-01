@@ -106,7 +106,11 @@ final class ReactRenderer extends IslandRendererBase {
     $asset_url_resolver = $container->get('asset_pipeline.asset_url_resolver');
     $import_map = $container->get('sdc_islands.import_map');
     $module_extension_list = $container->get('extension.list.module');
-    \assert($asset_url_resolver instanceof AssetUrlResolver && $import_map instanceof ImportMap && $module_extension_list instanceof ModuleExtensionList);
+    \assert(
+      $asset_url_resolver instanceof AssetUrlResolver
+      && $import_map instanceof ImportMap
+      && $module_extension_list instanceof ModuleExtensionList
+    );
     return new static($configuration, $plugin_id, $plugin_definition, $asset_url_resolver, $import_map, $module_extension_list);
   }
 
@@ -123,9 +127,27 @@ final class ReactRenderer extends IslandRendererBase {
    * client's identifierPrefix and replaces the server render's placeholder
    * (::alterSsrResult()); it is cached with the island's SSR markup.
    */
-  public function build(Component $component, string $source, array $props, array $slots, ?string $directive, CacheableMetadata $cacheability): array {
-    $build = $this->astroIsland($component, $source, $props, $slots, $directive, $cacheability, $this->assetUrlResolver, $this->importMap);
-    $client = $this->clientUrl ??= $this->assetUrlResolver->url($this->moduleExtensionList->getPath('sdc_islands_react') . '/js/client.react.tsx');
+  public function build(
+    Component $component,
+    string $source,
+    array $props,
+    array $slots,
+    ?string $directive,
+    CacheableMetadata $cacheability,
+  ): array {
+    $build = $this->astroIsland(
+      $component,
+      $source,
+      $props,
+      $slots,
+      $directive,
+      $cacheability,
+      $this->assetUrlResolver,
+      $this->importMap
+    );
+    $client = $this->clientUrl ??= $this->assetUrlResolver->url(
+      $this->moduleExtensionList->getPath('sdc_islands_react') . '/js/client.react.tsx'
+    );
     if ($client === NULL) {
       return $build;
     }

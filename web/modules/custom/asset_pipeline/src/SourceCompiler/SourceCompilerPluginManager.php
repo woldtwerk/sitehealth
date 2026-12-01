@@ -55,7 +55,13 @@ class SourceCompilerPluginManager extends DefaultPluginManager {
     private readonly OptionsFactory $optionsFactory,
     private readonly RequestStack $requestStack,
   ) {
-    parent::__construct('Plugin/SourceCompiler', $namespaces, $module_handler, SourceCompilerInterface::class, SourceCompiler::class);
+    parent::__construct(
+      'Plugin/SourceCompiler',
+      $namespaces,
+      $module_handler,
+      SourceCompilerInterface::class,
+      SourceCompiler::class,
+    );
     $this->alterInfo('asset_pipeline_source_compiler_info');
     $this->setCacheBackend($cache_backend, 'asset_pipeline_source_compiler_plugins');
     $this->compilerOptions = new \WeakMap();
@@ -73,7 +79,11 @@ class SourceCompilerPluginManager extends DefaultPluginManager {
    */
   public function processDefinition(&$definition, $plugin_id): void {
     parent::processDefinition($definition, $plugin_id);
-    if (!\is_array($definition) || !\is_string($definition['transform'] ?? NULL) || $definition['transform'] === '' || str_starts_with($definition['transform'], '/')) {
+    if (!\is_array($definition)
+      || !\is_string($definition['transform'] ?? NULL)
+      || $definition['transform'] === ''
+      || str_starts_with($definition['transform'], '/')
+    ) {
       return;
     }
     $provider = $definition['provider'] ?? NULL;

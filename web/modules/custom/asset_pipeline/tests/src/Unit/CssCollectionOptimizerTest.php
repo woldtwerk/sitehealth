@@ -56,7 +56,11 @@ final class CssCollectionOptimizerTest extends UnitTestCase {
       'Two files: one minifier call, and core\'s license comments stay.',
     );
     $this->assertSame(self::CORE, $optimizer->optimizeGroup($this->group(['esbuild:0123', NULL])), 'Unmarked: core output.');
-    $this->assertSame(self::CORE, $optimizer->optimizeGroup($this->group(['esbuild:0123', 'lightningcss:4567'])), 'Mixed markers: core output.');
+    $this->assertSame(
+      self::CORE,
+      $optimizer->optimizeGroup($this->group(['esbuild:0123', 'lightningcss:4567'])),
+      'Mixed markers: core output.'
+    );
   }
 
   /**
@@ -110,7 +114,9 @@ final class CssCollectionOptimizerTest extends UnitTestCase {
   private function manager(array $minifiers): MinifierPluginManager {
     $manager = $this->createMock(MinifierPluginManager::class);
     $manager->method('fromMarker')->willReturnCallback(
-      static fn(mixed $marker): ?MinifierInterface => \is_string($marker) ? ($minifiers[explode(':', $marker, 2)[0]] ?? NULL) : NULL,
+      static fn(mixed $marker): ?MinifierInterface => \is_string($marker)
+        ? ($minifiers[explode(':', $marker, 2)[0]] ?? NULL)
+        : NULL,
     );
     return $manager;
   }

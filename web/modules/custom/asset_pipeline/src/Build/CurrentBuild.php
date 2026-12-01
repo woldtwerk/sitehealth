@@ -69,7 +69,11 @@ final class CurrentBuild {
     }
     // Only a file newer than the build: one that no library or hook names
     // would otherwise rebuild on every request.
-    if ($entry !== NULL && $file === NULL && is_file($this->appRoot . '/' . $entry) && filemtime($this->appRoot . '/' . $entry) >= $manifest->created) {
+    if ($entry !== NULL
+      && $file === NULL
+      && is_file($this->appRoot . '/' . $entry)
+      && filemtime($this->appRoot . '/' . $entry) >= $manifest->created
+    ) {
       return $this->builder->buildUnderLock(\sprintf('dev mode: %s is a new entry', $entry)) ?? $manifest;
     }
     $request = $this->requestStack->getMainRequest();
@@ -77,8 +81,10 @@ final class CurrentBuild {
       return $manifest;
     }
     $reason = match (TRUE) {
-      ($stale = $manifest->staleInputs($this->appRoot)) !== [] => \sprintf('%s changed', implode(', ', \array_slice($stale, 0, 3))),
-      $manifest->options !== $this->builder->optionsFingerprint($this->transpilers->getActiveTranspiler()) => 'the transpiler or its options changed',
+      ($stale = $manifest->staleInputs($this->appRoot)) !== []
+        => \sprintf('%s changed', implode(', ', \array_slice($stale, 0, 3))),
+      $manifest->options !== $this->builder->optionsFingerprint($this->transpilers->getActiveTranspiler())
+        => 'the transpiler or its options changed',
       default => NULL,
     };
     if ($reason !== NULL) {

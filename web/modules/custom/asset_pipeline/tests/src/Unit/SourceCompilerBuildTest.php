@@ -55,7 +55,10 @@ final class SourceCompilerBuildTest extends UnitTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+    $iterator = new \RecursiveIteratorIterator(
+      new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS),
+      \RecursiveIteratorIterator::CHILD_FIRST
+    );
     foreach ($iterator as $file) {
       \assert($file instanceof \SplFileInfo);
       // The package links are removed, not followed.
@@ -84,9 +87,15 @@ final class SourceCompilerBuildTest extends UnitTestCase {
         'transform' => 'modules/custom/asset_pipeline/tests/modules/asset_pipeline_test_compiler/build/transform.mjs',
         'packages' => [],
         'files' => [
-          'components/card.testc.tsx' => "import { shared } from 'asset-pipeline-test-external';\nimport { local } from 'asset-pipeline-test-bundled';\nimport './card.css';\ntype Props = { label: string };\nexport default function Card({ label }: Props) {\n  return <p class=\"card\">{label}{shared}{local}</p>;\n}\n",
+          'components/card.testc.tsx' => "import { shared } from 'asset-pipeline-test-external';\n"
+          . "import { local } from 'asset-pipeline-test-bundled';\n"
+          . "import './card.css';\n"
+          . "type Props = { label: string };\n"
+          . "export default function Card({ label }: Props) {\n"
+          . "  return <p class=\"card\">{label}{shared}{local}</p>;\n}\n",
           'components/card.css' => ".card { color: blue; }\n",
-          'node_modules/asset-pipeline-test-bundled/package.json' => '{"name": "asset-pipeline-test-bundled", "type": "module", "main": "index.js"}',
+          'node_modules/asset-pipeline-test-bundled/package.json' =>
+          '{"name": "asset-pipeline-test-bundled", "type": "module", "main": "index.js"}',
           'node_modules/asset-pipeline-test-bundled/index.js' => 'export const local = "bundled-marker";',
         ],
         'entries' => ['components/card.testc.tsx'],
@@ -110,7 +119,9 @@ final class SourceCompilerBuildTest extends UnitTestCase {
         'transform' => 'modules/custom/sdc_islands/modules/sdc_islands_svelte/build/transform.mjs',
         'packages' => ['svelte'],
         'files' => [
-          'components/card.svelte' => "<script lang=\"ts\">let { label }: { label: string } = \$props();</script>\n<p class=\"card\">{label}</p>\n<style>.card { color: blue; }</style>\n",
+          'components/card.svelte' => "<script lang=\"ts\">let { label }: { label: string } = \$props();</script>\n"
+          . "<p class=\"card\">{label}</p>\n"
+          . "<style>.card { color: blue; }</style>\n",
         ],
         'entries' => ['components/card.svelte'],
         'browser' => [
@@ -128,7 +139,13 @@ final class SourceCompilerBuildTest extends UnitTestCase {
         'transform' => 'modules/custom/sdc_islands/modules/sdc_islands_vue/build/transform.mjs',
         'packages' => ['vue'],
         'files' => [
-          'components/hello.vue' => "<script setup lang=\"ts\">\nimport { ref } from 'vue';\nconst props = defineProps<{ label: string }>();\nconst count = ref<number>(0);\n</script>\n<template><button class=\"hello\" @click=\"count++\">{{ props.label }} {{ count }}</button></template>\n<style scoped>.hello { color: green; }</style>\n",
+          'components/hello.vue' => "<script setup lang=\"ts\">\n"
+          . "import { ref } from 'vue';\n"
+          . "const props = defineProps<{ label: string }>();\n"
+          . "const count = ref<number>(0);\n"
+          . "</script>\n"
+          . "<template><button class=\"hello\" @click=\"count++\">{{ props.label }} {{ count }}</button></template>\n"
+          . "<style scoped>.hello { color: green; }</style>\n",
         ],
         'entries' => ['components/hello.vue'],
         'browser' => [
@@ -149,7 +166,10 @@ final class SourceCompilerBuildTest extends UnitTestCase {
         'transform' => 'modules/custom/sdc_islands/modules/sdc_islands_solid/build/transform.mjs',
         'packages' => ['@solidjs/compiler'],
         'files' => [
-          'components/badge.solid.tsx' => "import './badge.css';\ntype Props = { label: string };\nexport default function Badge(props: Props) {\n  return <p class=\"badge\">{props.label}</p>;\n}\n",
+          'components/badge.solid.tsx' => "import './badge.css';\n"
+          . "type Props = { label: string };\n"
+          . "export default function Badge(props: Props) {\n"
+          . "  return <p class=\"badge\">{props.label}</p>;\n}\n",
           'components/badge.css' => ".badge { color: red; }\n",
         ],
         'entries' => ['components/badge.solid.tsx'],
@@ -168,8 +188,15 @@ final class SourceCompilerBuildTest extends UnitTestCase {
         'transform' => 'modules/custom/sdc_islands/modules/sdc_islands_react/build/transform.mjs',
         'packages' => ['react', 'react-dom'],
         'files' => [
-          'js/client.react.tsx' => "import { createElement } from 'react';\nimport { hydrateRoot } from 'react-dom/client';\nimport type { ComponentType } from 'react';\nexport default (element: HTMLElement) => (Component: ComponentType, props: Record<string, unknown>) => {\n  hydrateRoot(element, createElement(Component, props));\n};\n",
-          'components/island.react.tsx' => "import { useState } from 'react';\nexport default function Island({ label }: { label: string }) {\n  const [count] = useState<number>(0);\n  return <p>{label}{count}</p>;\n}\n",
+          'js/client.react.tsx' => "import { createElement } from 'react';\n"
+          . "import { hydrateRoot } from 'react-dom/client';\n"
+          . "import type { ComponentType } from 'react';\n"
+          . "export default (element: HTMLElement) => (Component: ComponentType, props: Record<string, unknown>) => {\n"
+          . "  hydrateRoot(element, createElement(Component, props));\n};\n",
+          'components/island.react.tsx' => "import { useState } from 'react';\n"
+          . "export default function Island({ label }: { label: string }) {\n"
+          . "  const [count] = useState<number>(0);\n"
+          . "  return <p>{label}{count}</p>;\n}\n",
         ],
         'entries' => ['js/client.react.tsx', 'components/island.react.tsx'],
         'browser' => [
@@ -210,15 +237,42 @@ final class SourceCompilerBuildTest extends UnitTestCase {
    *   The patterns of the styles; empty when no entry has any.
    */
   #[DataProvider('compilers')]
-  public function testRealBuild(string $class, string $transform, array $packages, array $files, array $entries, array $browser, array $server, array $styles): void {
+  public function testRealBuild(
+    string $class,
+    string $transform,
+    array $packages,
+    array $files,
+    array $entries,
+    array $browser,
+    array $server,
+    array $styles,
+  ): void {
     $modules = \dirname($this->root . '/' . $transform, 2) . '/node_modules';
-    foreach (['esbuild' => $this->root . '/modules/custom/asset_pipeline/node_modules/esbuild'] + array_map(static fn(string $package): string => $modules . '/' . $package, array_combine($packages, $packages)) as $package => $path) {
+    $paths = ['esbuild' => $this->root . '/modules/custom/asset_pipeline/node_modules/esbuild']
+      + array_map(
+        static fn(string $package): string => $modules . '/' . $package,
+        array_combine($packages, $packages)
+      );
+    foreach ($paths as $package => $path) {
       if (!is_dir($path)) {
         $this->markTestSkipped(\sprintf('The package %s is not installed.', $package));
       }
     }
-    $options_factory = new OptionsFactory($this->getConfigFactoryStub([]), new Settings([]), new TsconfigReader($this->root), $this->root);
-    $compiler = new $class([], 'compiler', ['id' => 'compiler', 'label' => 'Compiler', 'transform' => $transform], $options_factory, new MemoryBackend(new Time()), new NullLogger(), $this->root);
+    $options_factory = new OptionsFactory(
+      $this->getConfigFactoryStub([]),
+      new Settings([]),
+      new TsconfigReader($this->root),
+      $this->root
+    );
+    $compiler = new $class(
+      [],
+      'compiler',
+      ['id' => 'compiler', 'label' => 'Compiler', 'transform' => $transform],
+      $options_factory,
+      new MemoryBackend(new Time()),
+      new NullLogger(),
+      $this->root
+    );
     if (!$compiler->isAvailable()) {
       $this->markTestSkipped('Node.js is not installed in this environment.');
     }
@@ -240,7 +294,16 @@ final class SourceCompilerBuildTest extends UnitTestCase {
     }
 
     $out = $this->directory . '/out';
-    $result = $compiler->build(new BuildRequest($entries, $this->directory, $out, 'es2022', TRUE, 'react', '{"compilerOptions":{"jsxImportSource":"react"}}', 60.0));
+    $result = $compiler->build(new BuildRequest(
+      $entries,
+      $this->directory,
+      $out,
+      'es2022',
+      TRUE,
+      'react',
+      '{"compilerOptions":{"jsxImportSource":"react"}}',
+      60.0
+    ));
 
     foreach ($entries as $entry) {
       $this->assertArrayHasKey($entry, $result->entries);
@@ -274,13 +337,20 @@ final class SourceCompilerBuildTest extends UnitTestCase {
     }
     else {
       $this->assertNotEmpty($entry_styles);
-      $css = implode("\n", array_map(static fn(string $file): string => (string) file_get_contents($out . '/' . $file), $entry_styles));
+      $css = implode("\n", array_map(
+        static fn(string $file): string => (string) file_get_contents($out . '/' . $file),
+        $entry_styles
+      ));
       foreach ($styles as $pattern) {
         $this->assertMatchesRegularExpression($pattern, $css);
       }
     }
     // Only the outputs: no metafile, and no CSS from the server pass.
-    $this->assertSame([], array_values(array_filter($files, static fn(string $file): bool => !preg_match('/\.(js|css)$/', $file) || (str_starts_with($file, 'ssr-') && str_ends_with($file, '.css')))));
+    $this->assertSame([], array_values(array_filter(
+      $files,
+      static fn(string $file): bool => !preg_match('/\.(js|css)$/', $file)
+        || (str_starts_with($file, 'ssr-') && str_ends_with($file, '.css'))
+    )));
   }
 
 }

@@ -58,7 +58,10 @@ final class OutputStore {
    */
   public function createTemporaryDirectory(): string {
     $directory = $this->root . self::TEMPORARY_PREFIX . bin2hex(random_bytes(6));
-    $real = $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)
+    $real = $this->fileSystem->prepareDirectory(
+      $directory,
+      FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
+    )
       ? $this->fileSystem->realpath($directory)
       : FALSE;
     if ($real === FALSE) {
@@ -90,7 +93,10 @@ final class OutputStore {
     foreach (['js', 'css'] as $name) {
       // prepareDirectory() takes its argument by reference.
       $directory = $this->root . $name;
-      if (!$this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
+      if (!$this->fileSystem->prepareDirectory(
+        $directory,
+        FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
+      )) {
         throw new \RuntimeException("The directory $directory is not writable.");
       }
     }
@@ -112,7 +118,10 @@ final class OutputStore {
       $source = $file->getPathname();
       $target = ManifestStorage::storeUri($name, $root);
       if (is_file($target) && !$this->sameContent($source, $target)) {
-        throw new \RuntimeException("Refusing to publish $name: the build produced different bytes for a file that is already served under that name.");
+        throw new \RuntimeException(
+          "Refusing to publish $name: the build produced different bytes "
+          . 'for a file that is already served under that name.'
+        );
       }
       if (!rename($source, $target)) {
         throw new \RuntimeException("Moving $source to $target failed.");

@@ -172,7 +172,11 @@ final class ModuleGraph {
     $best = '';
     foreach ($imports as $key => $url) {
       $key = (string) $key;
-      if (\strlen($key) > \strlen($best) && str_ends_with($key, '/') && str_ends_with($url, '/') && str_starts_with($specifier, $key)) {
+      if (\strlen($key) > \strlen($best)
+        && str_ends_with($key, '/')
+        && str_ends_with($url, '/')
+        && str_starts_with($specifier, $key)
+      ) {
         $best = $key;
       }
     }

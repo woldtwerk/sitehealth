@@ -72,10 +72,20 @@ final class BuildCommand extends Command {
     // deployment step so someone looks at the log.
     $failed = array_keys(array_filter($manifest->stylesheets, static fn(string $file): bool => $file === ''));
     if ($failed !== []) {
-      $io->error(\sprintf('Built build %s, but these stylesheets failed to compile and are left out of pages (see the log): %s', $manifest->buildId, implode(', ', $failed)));
+      $io->error(\sprintf(
+        'Built build %s, but these stylesheets failed to compile and are left out of pages (see the log): %s',
+        $manifest->buildId,
+        implode(', ', $failed)
+      ));
       return self::FAILURE;
     }
-    $io->success(\sprintf('Built %d entries and %d stylesheets with %s into build %s.', \count($manifest->entries), \count($manifest->stylesheets), $manifest->transpiler, $manifest->buildId));
+    $io->success(\sprintf(
+      'Built %d entries and %d stylesheets with %s into build %s.',
+      \count($manifest->entries),
+      \count($manifest->stylesheets),
+      $manifest->transpiler,
+      $manifest->buildId
+    ));
     return self::SUCCESS;
   }
 

@@ -87,7 +87,11 @@ final class AssetPipelineHooks {
     try {
       foreach (array_keys($manifest->inputs) as $path) {
         $path = (string) $path;
-        if (preg_match(self::SCRIPT_PATTERN, $path) && !str_starts_with($path, '../') && !str_contains('/' . $path, '/node_modules/') && is_file($path)) {
+        if (preg_match(self::SCRIPT_PATTERN, $path)
+          && !str_starts_with($path, '../')
+          && !str_contains('/' . $path, '/node_modules/')
+          && is_file($path)
+        ) {
           _locale_parse_js_file($path);
         }
       }

@@ -41,7 +41,13 @@ class IslandRendererPluginManager extends DefaultPluginManager {
     ModuleHandlerInterface $module_handler,
     private readonly ExtensionPathResolver $extensionPathResolver,
   ) {
-    parent::__construct('Plugin/IslandRenderer', $namespaces, $module_handler, IslandRendererInterface::class, IslandRenderer::class);
+    parent::__construct(
+      'Plugin/IslandRenderer',
+      $namespaces,
+      $module_handler,
+      IslandRendererInterface::class,
+      IslandRenderer::class,
+    );
     $this->alterInfo('sdc_islands_island_renderer_info');
     $this->setCacheBackend($cache_backend, 'sdc_islands_island_renderer_plugins');
   }
@@ -90,12 +96,16 @@ class IslandRendererPluginManager extends DefaultPluginManager {
    */
   public function ssrPayload(string $id): ?array {
     $definition = $this->getDefinition($id, FALSE);
-    if (!\is_array($definition) || !\is_string($definition['ssr_module'] ?? NULL) || !\is_string($definition['provider'] ?? NULL)) {
+    if (!\is_array($definition)
+      || !\is_string($definition['ssr_module'] ?? NULL)
+      || !\is_string($definition['provider'] ?? NULL)
+    ) {
       return NULL;
     }
+    $module = $this->extensionPathResolver->getPath('module', $definition['provider']);
     return [
       'renderer' => $id,
-      'ssr_module' => '/' . $this->extensionPathResolver->getPath('module', $definition['provider']) . '/' . ltrim($definition['ssr_module'], '/'),
+      'ssr_module' => '/' . $module . '/' . ltrim($definition['ssr_module'], '/'),
     ];
   }
 

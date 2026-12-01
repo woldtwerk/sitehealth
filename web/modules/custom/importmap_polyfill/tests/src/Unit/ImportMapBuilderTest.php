@@ -89,7 +89,11 @@ final class ImportMapBuilderTest extends UnitTestCase {
     $logger = $this->createMock(LoggerInterface::class);
     $logger->expects($this->once())->method('error')->with(
       $this->anything(),
-      $this->callback(fn(array $context) => $context['@key'] === 'foo' && $context['@winner'] === 'alpha/lib' && $context['@library'] === 'beta/lib'),
+      $this->callback(
+        fn(array $context) => $context['@key'] === 'foo'
+          && $context['@winner'] === 'alpha/lib'
+          && $context['@library'] === 'beta/lib'
+      ),
     );
 
     $builder = new ImportMapBuilder(

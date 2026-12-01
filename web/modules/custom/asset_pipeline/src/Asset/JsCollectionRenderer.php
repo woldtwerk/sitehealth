@@ -41,7 +41,10 @@ final class JsCollectionRenderer implements AssetCollectionRendererInterface {
     $preloads = [];
     $suffixes = $this->sourceCompilers->suffixes();
     foreach ($assets as $key => $asset) {
-      if (($asset['type'] ?? NULL) !== 'file' || !\is_string($asset['data'] ?? NULL) || !EntryCollector::applies($asset['data'], $suffixes)) {
+      if (($asset['type'] ?? NULL) !== 'file'
+        || !\is_string($asset['data'] ?? NULL)
+        || !EntryCollector::applies($asset['data'], $suffixes)
+      ) {
         continue;
       }
       $compiled = $this->assetUrlResolver->lookup($asset['data']);

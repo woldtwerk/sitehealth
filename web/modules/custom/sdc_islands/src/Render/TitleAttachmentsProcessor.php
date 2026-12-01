@@ -98,7 +98,13 @@ final class TitleAttachmentsProcessor implements AttachmentsResponseProcessorInt
     }
     $head_end = stripos($content, '</head>');
     $head_html = $head_end === FALSE ? $content : substr($content, 0, $head_end);
-    $replaced = preg_replace_callback('@(<title\b[^>]*>).*?(</title>)@is', static fn(array $match): string => $match[1] . Html::escape($title) . $match[2], $head_html, 1, $count);
+    $replaced = preg_replace_callback(
+      '@(<title\b[^>]*>).*?(</title>)@is',
+      static fn(array $match): string => $match[1] . Html::escape($title) . $match[2],
+      $head_html,
+      1,
+      $count
+    );
     if ($count === 1 && \is_string($replaced)) {
       $response->setContent($replaced . ($head_end === FALSE ? '' : substr($content, $head_end)));
     }

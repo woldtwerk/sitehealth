@@ -113,7 +113,13 @@ final class ImportMapBuilder {
         }
         $version = $definition['version'] ?? -1;
         $version = \is_int($version) ? $version : (\is_scalar($version) ? (string) $version : -1);
-        $importmap = $this->processor->processImportMapDefinition($definition['importmap'], (string) $name, $extension, $path, $version);
+        $importmap = $this->processor->processImportMapDefinition(
+          $definition['importmap'],
+          (string) $name,
+          $extension,
+          $path,
+          $version
+        );
         $this->merge($map, $provenance, $conflicts, $importmap, "$extension/$name");
       }
     }
@@ -164,7 +170,14 @@ final class ImportMapBuilder {
       $provenance['scopes'][$scope] ??= [];
       $conflicts['scopes'][$scope] ??= [];
       foreach ($entries as $key => $value) {
-        $this->mergeEntry($map['scopes'][$scope], $provenance['scopes'][$scope], $conflicts['scopes'][$scope], (string) $key, $value, $library);
+        $this->mergeEntry(
+          $map['scopes'][$scope],
+          $provenance['scopes'][$scope],
+          $conflicts['scopes'][$scope],
+          (string) $key,
+          $value,
+          $library
+        );
       }
     }
     foreach ($library_map['integrity'] as $key => $value) {
@@ -180,7 +193,14 @@ final class ImportMapBuilder {
    * @phpstan-param array<string, array<string, ImportMapEntry>> $conflicts
    * @phpstan-param ImportMapEntry $value
    */
-  private function mergeEntry(array &$entries, array &$provenance, array &$conflicts, string $key, array $value, string $library): void {
+  private function mergeEntry(
+    array &$entries,
+    array &$provenance,
+    array &$conflicts,
+    string $key,
+    array $value,
+    string $library,
+  ): void {
     if (!\array_key_exists($key, $entries)) {
       $entries[$key] = $value;
       $provenance[$key] = $library;
@@ -219,20 +239,29 @@ final class ImportMapBuilder {
    */
   private function logConflict(string $key, string $section, mixed $definitions, ?string $winner): void {
     if (!\is_array($definitions) || $winner === NULL) {
-      $this->logger->error('Import map conflict for @key in the @section section, reported by hook_importmap_alter() without a matching library definition.', [
-        '@key' => $key,
-        '@section' => $section,
-      ]);
+      $this->logger->error(
+        'Import map conflict for @key in the @section section, reported by hook_importmap_alter() '
+        . 'without a matching library definition.',
+        [
+          '@key' => $key,
+          '@section' => $section,
+        ]
+      );
       return;
     }
     foreach (array_keys($definitions) as $library) {
       if ($library !== $winner) {
-        $this->logger->error('Import map conflict: @key in the @section section is defined by both @winner and @library with different values; the value from @winner is used. Remove one definition, or resolve the conflict in hook_importmap_alter().', [
-          '@key' => $key,
-          '@section' => $section,
-          '@winner' => $winner,
-          '@library' => $library,
-        ]);
+        $this->logger->error(
+          'Import map conflict: @key in the @section section is defined by both @winner and @library '
+          . 'with different values; the value from @winner is used. Remove one definition, or resolve '
+          . 'the conflict in hook_importmap_alter().',
+          [
+            '@key' => $key,
+            '@section' => $section,
+            '@winner' => $winner,
+            '@library' => $library,
+          ]
+        );
       }
     }
   }

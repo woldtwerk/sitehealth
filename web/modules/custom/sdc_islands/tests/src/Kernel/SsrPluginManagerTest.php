@@ -100,7 +100,10 @@ final class SsrPluginManagerTest extends KernelTestBase {
     $this->assertSame('test_tsx', $source->findInDirectory($directory, 'counter')['renderer'] ?? NULL);
 
     touch($directory . '/counter.ts');
-    $this->assertSame(['renderer' => 'test', 'path' => $directory . '/counter.ts'], $source->findInDirectory($directory, 'counter'));
+    $this->assertSame(
+      ['renderer' => 'test', 'path' => $directory . '/counter.ts'],
+      $source->findInDirectory($directory, 'counter')
+    );
 
     // The compiler's suffix, and a plain .tsx whose tsconfig selects it.
     touch($directory . '/badge.testc.tsx');
@@ -121,7 +124,10 @@ final class SsrPluginManagerTest extends KernelTestBase {
       $case_directory = $this->siteDirectory . '/' . $case;
       mkdir($case_directory, 0777, TRUE);
       if ($jsx_import_source !== NULL) {
-        file_put_contents($case_directory . '/tsconfig.json', json_encode(['compilerOptions' => ['jsxImportSource' => $jsx_import_source]]));
+        file_put_contents(
+          $case_directory . '/tsconfig.json',
+          json_encode(['compilerOptions' => ['jsxImportSource' => $jsx_import_source]])
+        );
       }
       foreach ($files as $file) {
         touch($case_directory . '/' . $file);

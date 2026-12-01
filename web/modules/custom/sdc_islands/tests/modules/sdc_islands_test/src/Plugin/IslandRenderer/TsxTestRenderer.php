@@ -43,7 +43,14 @@ final class TsxTestRenderer extends IslandRendererBase {
   /**
    * {@inheritdoc}
    */
-  public function build(Component $component, string $source, array $props, array $slots, ?string $directive, CacheableMetadata $cacheability): array {
+  public function build(
+    Component $component,
+    string $source,
+    array $props,
+    array $slots,
+    ?string $directive,
+    CacheableMetadata $cacheability,
+  ): array {
     return [];
   }
 

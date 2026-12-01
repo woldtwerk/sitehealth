@@ -92,7 +92,8 @@ abstract class SsrRuntimeBase extends PluginBase implements SsrRuntimeInterface,
    * {@inheritdoc}
    */
   public function fingerprint(): string {
-    return substr(hash('xxh64', $this->getPluginId() . "\0" . $this->configuredExecutable() . "\0" . ($this->sidecarEndpoint() ?? '')), 0, 8);
+    $key = $this->getPluginId() . "\0" . $this->configuredExecutable() . "\0" . ($this->sidecarEndpoint() ?? '');
+    return substr(hash('xxh64', $key), 0, 8);
   }
 
   /**
@@ -151,7 +152,10 @@ abstract class SsrRuntimeBase extends PluginBase implements SsrRuntimeInterface,
    * server rendering off.
    */
   public function sidecarEndpoint(): ?string {
-    $override = $this->settings->get('sdc_islands_ssr_endpoint_' . $this->getPluginId(), $this->settings->get('sdc_islands_ssr_endpoint'));
+    $override = $this->settings->get(
+      'sdc_islands_ssr_endpoint_' . $this->getPluginId(),
+      $this->settings->get('sdc_islands_ssr_endpoint')
+    );
     if ($override === FALSE) {
       return NULL;
     }

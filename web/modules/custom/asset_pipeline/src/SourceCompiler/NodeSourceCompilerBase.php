@@ -81,7 +81,12 @@ abstract class NodeSourceCompilerBase extends PluginBase implements SourceCompil
     $cache = $container->get('cache.default');
     $logger = $container->get('logger.channel.asset_pipeline');
     $app_root = $container->getParameter('app.root');
-    \assert($options_factory instanceof OptionsFactory && $cache instanceof CacheBackendInterface && $logger instanceof LoggerInterface && \is_string($app_root));
+    \assert(
+      $options_factory instanceof OptionsFactory
+      && $cache instanceof CacheBackendInterface
+      && $logger instanceof LoggerInterface
+      && \is_string($app_root)
+    );
     return new static($configuration, $plugin_id, $plugin_definition, $options_factory, $cache, $logger, $app_root);
   }
 
@@ -195,7 +200,11 @@ abstract class NodeSourceCompilerBase extends PluginBase implements SourceCompil
       return \is_array($cached->data) ? self::versions($cached->data) : NULL;
     }
     try {
-      $version = self::versions($this->compile(['transform' => $this->transformModule(), 'version' => TRUE], $this->optionsFactory->transformTimeout(), $this->appRoot));
+      $version = self::versions($this->compile(
+        ['transform' => $this->transformModule(), 'version' => TRUE],
+        $this->optionsFactory->transformTimeout(),
+        $this->appRoot
+      ));
       $this->cache->set($cid, $version);
       return $version;
     }
@@ -279,9 +288,19 @@ abstract class NodeSourceCompilerBase extends PluginBase implements SourceCompil
   private function compile(array $payload, float $timeout, string $cwd): array {
     $executable = $this->executable();
     if ($executable === NULL) {
-      throw new TranspilerException(\sprintf('The Node.js executable "%s" was not found; set $settings[\'asset_pipeline_node\'] or put Node.js in the PATH of the PHP process.', $this->optionsFactory->nodeExecutable()));
+      throw new TranspilerException(\sprintf(
+        'The Node.js executable "%s" was not found; set $settings[\'asset_pipeline_node\'] '
+        . 'or put Node.js in the PATH of the PHP process.',
+        $this->optionsFactory->nodeExecutable()
+      ));
     }
-    $result = StdioProcess::run([$executable, self::script()], json_encode($payload, JSON_UNESCAPED_SLASHES), $cwd, StdioProcess::minimalEnvironment(), $timeout);
+    $result = StdioProcess::run(
+      [$executable, self::script()],
+      json_encode($payload, JSON_UNESCAPED_SLASHES),
+      $cwd,
+      StdioProcess::minimalEnvironment(),
+      $timeout
+    );
     if ($result === NULL) {
       throw new TranspilerException(\sprintf('Node.js ("%s") could not be started.', $executable));
     }
@@ -295,7 +314,11 @@ abstract class NodeSourceCompilerBase extends PluginBase implements SourceCompil
     $data = json_decode($stdout, TRUE);
     if ($exit !== 0 || !\is_array($data)) {
       $reported = \is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : '';
-      throw new TranspilerException($reported !== '' ? $reported : (trim($stderr) ?: \sprintf('The %s compiler exited with code %d.', $this->getPluginId(), (int) $exit)));
+      throw new TranspilerException(
+        $reported !== ''
+          ? $reported
+          : (trim($stderr) ?: \sprintf('The %s compiler exited with code %d.', $this->getPluginId(), (int) $exit))
+      );
     }
     return $data;
   }

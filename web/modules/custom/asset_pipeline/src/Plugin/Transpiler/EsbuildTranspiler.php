@@ -85,14 +85,18 @@ final class EsbuildTranspiler extends TranspilerBase {
    * {@inheritdoc}
    */
   public function getRequirements(): array {
+    $available = $this->esbuild->isAvailable();
+    $description = $available
+      ? ''
+      : $this->t(
+        "The esbuild binary is missing: run <code>pnpm install</code> or set <code>\$settings['asset_pipeline_esbuild']</code>."
+      );
     return [
       'asset_pipeline_transpiler_esbuild' => [
         'title' => $this->t('Asset pipeline: esbuild'),
-        'value' => $this->esbuild->isAvailable() ? $this->t('Available') : $this->t('Missing'),
-        'description' => $this->esbuild->isAvailable()
-          ? ''
-          : $this->t("The esbuild binary is missing: run <code>pnpm install</code> or set <code>\$settings['asset_pipeline_esbuild']</code>."),
-        'severity' => $this->esbuild->isAvailable() ? RequirementSeverity::Info : RequirementSeverity::Error,
+        'value' => $available ? $this->t('Available') : $this->t('Missing'),
+        'description' => $description,
+        'severity' => $available ? RequirementSeverity::Info : RequirementSeverity::Error,
       ],
     ];
   }

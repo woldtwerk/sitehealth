@@ -43,7 +43,10 @@ final class ModuleGraphTest extends UnitTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+    $files = new \RecursiveIteratorIterator(
+      new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS),
+      \RecursiveIteratorIterator::CHILD_FIRST
+    );
     foreach ($files as $file) {
       \assert($file instanceof \SplFileInfo);
       $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());

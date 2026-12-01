@@ -59,7 +59,11 @@ final class TsconfigReader {
     while ($file !== NULL && !isset($chain[$file])) {
       // Strip comments and trailing commas; strings containing "//" (URLs)
       // are preserved by matching string literals first.
-      $json = preg_replace_callback('#("(?:\\\\.|[^"\\\\])*")|//[^\n]*|/\*.*?\*/#s', static fn(array $m) => $m[1] ?? '', (string) file_get_contents($file));
+      $json = preg_replace_callback(
+        '#("(?:\\\\.|[^"\\\\])*")|//[^\n]*|/\*.*?\*/#s',
+        static fn(array $m) => $m[1] ?? '',
+        (string) file_get_contents($file)
+      );
       $json = preg_replace('/,\s*([}\]])/', '$1', (string) $json);
       $data = json_decode((string) $json, TRUE);
       $chain[$file] = \is_array($data) ? $data : [];

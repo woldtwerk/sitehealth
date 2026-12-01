@@ -107,7 +107,10 @@ final class ManifestStorage {
   public function save(Manifest $manifest): void {
     // prepareDirectory() takes its argument by reference.
     $directory = self::DIRECTORY;
-    $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+    $this->fileSystem->prepareDirectory(
+      $directory,
+      FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
+    );
     $json = json_encode($manifest->toArray(), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $this->replace(self::DIRECTORY . '/manifest.json', $json);
     $this->cacheTagsInvalidator->invalidateTags([self::CACHE_TAG]);

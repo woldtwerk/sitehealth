@@ -49,7 +49,10 @@ final class OutputStoreTest extends UnitTestCase {
    * The store, rooted in the temporary directory.
    */
   private function outputStore(): OutputStore {
-    return new OutputStore(new FileSystem(new StreamWrapperManager(new ServiceLocator([])), new Settings([])), $this->directory . '/');
+    return new OutputStore(
+      new FileSystem(new StreamWrapperManager(new ServiceLocator([])), new Settings([])),
+      $this->directory . '/'
+    );
   }
 
   /**

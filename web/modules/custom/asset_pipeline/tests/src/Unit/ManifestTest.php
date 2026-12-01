@@ -47,7 +47,10 @@ final class ManifestTest extends UnitTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+    $iterator = new \RecursiveIteratorIterator(
+      new \RecursiveDirectoryIterator($this->directory, \FilesystemIterator::SKIP_DOTS),
+      \RecursiveIteratorIterator::CHILD_FIRST
+    );
     foreach ($iterator as $file) {
       \assert($file instanceof \SplFileInfo);
       $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
@@ -99,13 +102,19 @@ final class ManifestTest extends UnitTestCase {
     $this->assertSame([], $restored->preloads('components/greeting.ts'));
     // The sources of the entry's module and of every chunk it imports
     // statically, once each.
-    $this->assertSame(['components/counter.tsx', 'components/format.ts', 'components/button.tsx', 'components/icon.tsx'], $restored->sources('components/counter.tsx'));
+    $this->assertSame(
+      ['components/counter.tsx', 'components/format.ts', 'components/button.tsx', 'components/icon.tsx'],
+      $restored->sources('components/counter.tsx')
+    );
     // An output without recorded sources (a manifest from before them).
     $this->assertSame(['components/greeting.ts'], $restored->sources('components/greeting.ts'));
     $this->assertSame([], $restored->sources('components/missing.tsx'));
     // A cache flush keeps what a manifest lists.
     $this->assertSame(['counter-AAA.js', 'greeting-BBB.js', 'chunk-1.js', 'chunk-2.js'], $restored->files);
-    $this->assertNull(Manifest::fromArray(['build' => '../etc', 'entries' => [], 'imports' => [], 'inputs' => []]), 'A build ID that is not a hash is rejected.');
+    $this->assertNull(
+      Manifest::fromArray(['build' => '../etc', 'entries' => [], 'imports' => [], 'inputs' => []]),
+      'A build ID that is not a hash is rejected.'
+    );
 
     $this->assertSame([], $restored->staleInputs($this->directory));
     // An imported module changes size: the entry itself is untouched.
@@ -150,7 +159,17 @@ final class ManifestTest extends UnitTestCase {
     $this->assertSame(['card-A.js' => []], $result->imports);
     $this->assertSame([$entry, 'components/card.css'], $result->inputs);
 
-    $manifest = new Manifest('0123456789abcdef', 'opts', 'esbuild', 1, $result->entries + ['components/plain.tsx' => 'plain-D.js'], $result->imports, [], server: $result->serverEntries, styles: $result->styles);
+    $manifest = new Manifest(
+      '0123456789abcdef',
+      'opts',
+      'esbuild',
+      1,
+      $result->entries + ['components/plain.tsx' => 'plain-D.js'],
+      $result->imports,
+      [],
+      server: $result->serverEntries,
+      styles: $result->styles
+    );
     $restored = Manifest::fromArray(json_decode((string) json_encode($manifest->toArray()), TRUE));
     $this->assertNotNull($restored);
     $this->assertSame('ssr-card-C.js', $restored->serverFile($entry));

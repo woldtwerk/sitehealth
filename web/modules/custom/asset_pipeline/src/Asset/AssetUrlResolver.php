@@ -102,13 +102,20 @@ final class AssetUrlResolver {
     $manifest = $this->currentBuild->manifest($entry);
     $file = $manifest?->file($entry);
     if ($manifest === NULL || $file === NULL) {
-      $this->logger->error('@entry is not part of the asset build; it is left out of the page. Add it to a library or through hook_asset_pipeline_entries_alter(), then run "drush asset-pipeline:build".', ['@entry' => $entry]);
+      $this->logger->error(
+        '@entry is not part of the asset build; it is left out of the page. Add it to a library or '
+        . 'through hook_asset_pipeline_entries_alter(), then run "drush asset-pipeline:build".',
+        ['@entry' => $entry]
+      );
       return NULL;
     }
     $style = $manifest->style($entry);
     return [
       'url' => $this->fileUrlGenerator->generateString(ManifestStorage::storeUri($file)),
-      'preloads' => array_map(fn(string $import): string => $this->fileUrlGenerator->generateString(ManifestStorage::storeUri($import)), $manifest->preloads($entry)),
+      'preloads' => array_map(
+        fn(string $import): string => $this->fileUrlGenerator->generateString(ManifestStorage::storeUri($import)),
+        $manifest->preloads($entry)
+      ),
       'styles' => $style === NULL ? [] : [$this->fileUrlGenerator->generateString(ManifestStorage::storeUri($style))],
       'library' => $style === NULL ? NULL : 'asset_pipeline/' . Manifest::styleLibrary($entry),
     ];

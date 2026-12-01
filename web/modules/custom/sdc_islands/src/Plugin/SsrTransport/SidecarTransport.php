@@ -113,8 +113,23 @@ final class SidecarTransport extends SsrTransportBase {
     $settings = $container->get('settings');
     $logger = $container->get('logger.channel.sdc_islands');
     $breaker = $container->get('sdc_islands.ssr_circuit_breaker');
-    \assert($http_client instanceof ClientInterface && $config_factory instanceof ConfigFactoryInterface && $settings instanceof Settings && $logger instanceof LoggerInterface && $breaker instanceof CircuitBreaker);
-    return new static($configuration, $plugin_id, $plugin_definition, $http_client, $config_factory, $settings, $logger, $breaker);
+    \assert(
+      $http_client instanceof ClientInterface
+      && $config_factory instanceof ConfigFactoryInterface
+      && $settings instanceof Settings
+      && $logger instanceof LoggerInterface
+      && $breaker instanceof CircuitBreaker
+    );
+    return new static(
+      $configuration,
+      $plugin_id,
+      $plugin_definition,
+      $http_client,
+      $config_factory,
+      $settings,
+      $logger,
+      $breaker
+    );
   }
 
   /**
@@ -138,16 +153,26 @@ final class SidecarTransport extends SsrTransportBase {
       ]);
       $data = json_decode((string) $response->getBody(), TRUE);
       if (\in_array($response->getStatusCode(), self::FAILURE_STATUSES, TRUE)) {
-        throw new \RuntimeException(\sprintf('HTTP %d: %s', $response->getStatusCode(), \is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : 'no details'));
+        throw new \RuntimeException(\sprintf(
+          'HTTP %d: %s',
+          $response->getStatusCode(),
+          \is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : 'no details'
+        ));
       }
       $this->breaker->recordSuccess($key);
       $result = SsrResult::fromData($data);
       if ($response->getStatusCode() !== 200 || $result === NULL) {
         $this->logger->warning('SSR of @module failed: @error', [
           '@module' => \is_scalar($payload['module'] ?? NULL) ? (string) $payload['module'] : '?',
-          '@error' => \is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : (string) $response->getStatusCode(),
+          '@error' => \is_array($data) && \is_scalar($data['error'] ?? NULL)
+            ? (string) $data['error']
+            : (string) $response->getStatusCode(),
         ]);
-        return SsrResult::failure(\is_array($data) && \is_scalar($data['error'] ?? NULL) ? (string) $data['error'] : \sprintf('HTTP %d', $response->getStatusCode()));
+        return SsrResult::failure(
+          \is_array($data) && \is_scalar($data['error'] ?? NULL)
+            ? (string) $data['error']
+            : \sprintf('HTTP %d', $response->getStatusCode())
+        );
       }
     }
     catch (\Throwable $e) {
@@ -218,7 +243,10 @@ final class SidecarTransport extends SsrTransportBase {
       // Reported below.
     }
     if ($health === NULL) {
-      $description = $this->t('No sidecar answers /health on @endpoint (is the daemon running?). Components render in the browser only until it does.', ['@endpoint' => $endpoint]);
+      $description = $this->t(
+        'No sidecar answers /health on @endpoint (is the daemon running?). Components render in the browser only until it does.',
+        ['@endpoint' => $endpoint]
+      );
       $severity = RequirementSeverity::Error;
     }
     elseif (($health['authorized'] ?? TRUE) === FALSE) {
@@ -266,7 +294,9 @@ final class SidecarTransport extends SsrTransportBase {
   private function request(string $method, string $endpoint, string $path, array $options): ResponseInterface {
     [$uri, $endpoint_options] = SidecarEndpoint::request($endpoint, $path);
     if (isset($endpoint_options['curl']) && !$this->hasUnixSocketSupport()) {
-      throw new \RuntimeException('Unix sidecar endpoints require the PHP cURL extension with Unix-socket support and a cURL-based Guzzle handler.');
+      throw new \RuntimeException(
+        'Unix sidecar endpoints require the PHP cURL extension with Unix-socket support and a cURL-based Guzzle handler.'
+      );
     }
     return $this->httpClient->request($method, $uri, array_replace($options, $endpoint_options));
   }

@@ -6,7 +6,8 @@
  *
  * Run through the custom FrankenPHP so the extension is loaded:
  * @code
- * ddev exec frankenphp php-cli vendor/bin/drush.php php:script web/modules/custom/asset_pipeline/modules/asset_pipeline_frankenphp/frankenphp/compare.php
+ * ddev exec frankenphp php-cli vendor/bin/drush.php php:script \
+ *   web/modules/custom/asset_pipeline/modules/asset_pipeline_frankenphp/frankenphp/compare.php
  * @endcode
  *
  * Every build entry is compiled both ways (plain and minified),
@@ -69,10 +70,16 @@ foreach ($scripts as $file) {
     ? $identical++
     : $different[] = basename($file);
 }
-printf("Classic scripts identical: %d of %d%s\n", $identical, count($scripts), $different ? '; different: ' . implode(', ', $different) : '');
+printf(
+  "Classic scripts identical: %d of %d%s\n",
+  $identical,
+  count($scripts),
+  $different ? '; different: ' . implode(', ', $different) : ''
+);
 
 // Stylesheets, as core's CSS aggregation would minify them.
-$stylesheets = glob(DRUPAL_ROOT . '/{core/misc/,core/modules/*/css/{,*/},core/themes/*/css/{,*/,*/*/,*/*/*/},themes/contrib/mercury/{src,build,components/*}/}*.css', GLOB_BRACE) ?: [];
+$stylesheets = glob(DRUPAL_ROOT . '/{core/misc/,core/modules/*/css/{,*/},core/themes/*/css/'
+  . '{,*/,*/*/,*/*/*/},themes/contrib/mercury/{src,build,components/*}/}*.css', GLOB_BRACE) ?: [];
 $identical = 0;
 $different = [];
 foreach ($stylesheets as $file) {
@@ -82,7 +89,12 @@ foreach ($stylesheets as $file) {
     ? $identical++
     : $different[] = substr($file, strlen(DRUPAL_ROOT) + 1);
 }
-printf("Stylesheets identical: %d of %d%s\n", $identical, count($stylesheets), $different ? '; different: ' . implode(', ', $different) : '');
+printf(
+  "Stylesheets identical: %d of %d%s\n",
+  $identical,
+  count($stylesheets),
+  $different ? '; different: ' . implode(', ', $different) : ''
+);
 
 // Rough per-file cost of both paths.
 $counter = $files[0];

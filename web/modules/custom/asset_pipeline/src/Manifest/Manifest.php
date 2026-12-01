@@ -104,7 +104,9 @@ final readonly class Manifest {
         $stylesheets[(string) $source] = $file;
       }
     }
-    $candidates = \is_array($data['stylesheet_candidates'] ?? NULL) ? array_values(array_filter($data['stylesheet_candidates'], \is_string(...))) : [];
+    $candidates = \is_array($data['stylesheet_candidates'] ?? NULL)
+      ? array_values(array_filter($data['stylesheet_candidates'], \is_string(...)))
+      : [];
     // Both maps are new; a manifest written before them has neither.
     $maps = [];
     foreach (['server', 'styles'] as $key) {

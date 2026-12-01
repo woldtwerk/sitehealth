@@ -171,12 +171,16 @@ final class ClientDirective {
    *   The component definition, for its ID in the log message.
    */
   private function warn(string $value, string $origin, array $definition): void {
-    $this->logger->warning('Ignoring unknown Astro client directive "@value" @origin of component "@component"; supported are "@supported". The component follows the next level of the precedence instead.', [
-      '@value' => $value,
-      '@origin' => $origin,
-      '@component' => \is_string($definition['id'] ?? NULL) ? $definition['id'] : 'unknown',
-      '@supported' => implode('", "', array_keys($this->directives->getDefinitions())),
-    ]);
+    $this->logger->warning(
+      'Ignoring unknown Astro client directive "@value" @origin of component "@component"; '
+      . 'supported are "@supported". The component follows the next level of the precedence instead.',
+      [
+        '@value' => $value,
+        '@origin' => $origin,
+        '@component' => \is_string($definition['id'] ?? NULL) ? $definition['id'] : 'unknown',
+        '@supported' => implode('", "', array_keys($this->directives->getDefinitions())),
+      ]
+    );
   }
 
 }

@@ -55,7 +55,14 @@ interface IslandRendererInterface extends PluginInspectionInterface {
    * @return array<mixed>
    *   The render array.
    */
-  public function build(Component $component, string $source, array $props, array $slots, ?string $directive, CacheableMetadata $cacheability): array;
+  public function build(
+    Component $component,
+    string $source,
+    array $props,
+    array $slots,
+    ?string $directive,
+    CacheableMetadata $cacheability,
+  ): array;
 
   /**
    * The browser libraries a placement with this directive needs on the page.

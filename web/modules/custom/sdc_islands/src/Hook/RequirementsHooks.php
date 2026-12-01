@@ -41,8 +41,18 @@ final class RequirementsHooks {
     $runtime = $this->runtimes->getActiveRuntime();
     $requirements = [
       'sdc_islands_renderers' => $this->renderers(),
-      'sdc_islands_ssr_transport' => $this->selection($this->t('SSR transport'), $this->transports->getConfiguredPluginId(), $transport->getPluginId(), $transport->label()),
-      'sdc_islands_ssr_runtime' => $this->selection($this->t('SSR runtime'), $this->runtimes->getConfiguredPluginId(), $runtime->getPluginId(), $runtime->label()),
+      'sdc_islands_ssr_transport' => $this->selection(
+        $this->t('SSR transport'),
+        $this->transports->getConfiguredPluginId(),
+        $transport->getPluginId(),
+        $transport->label()
+      ),
+      'sdc_islands_ssr_runtime' => $this->selection(
+        $this->t('SSR runtime'),
+        $this->runtimes->getConfiguredPluginId(),
+        $runtime->getPluginId(),
+        $runtime->label()
+      ),
     ];
     return $requirements + $transport->getRequirements($runtime) + $runtime->getRequirements();
   }

@@ -116,7 +116,10 @@ final class SidecarTransportTest extends UnitTestCase {
       'http://localhost/render',
       'http://localhost/health',
       'http://127.0.0.1:3101/render',
-    ], array_map(static fn (array $transaction): string => (string) $transaction['request']->getUri(), iterator_to_array($history)));
+    ], array_map(
+      static fn (array $transaction): string => (string) $transaction['request']->getUri(),
+      iterator_to_array($history)
+    ));
     foreach ([0, 1] as $index) {
       $this->assertSame('/tmp/sdc-islands-node.sock', $history[$index]['options']['curl'][10231]);
       $this->assertSame('', $history[$index]['options']['proxy'], 'A local Unix-socket request never uses a proxy.');
@@ -139,7 +142,11 @@ final class SidecarTransportTest extends UnitTestCase {
       $requirement = $transport->getRequirements($runtime)['sdc_islands_ssr_sidecar_node'];
       $this->assertSame(RequirementSeverity::Error, $requirement['severity']);
       if (!$unix_support) {
-        $this->assertStringContainsString('cURL', (string) $requirement['description'], 'A missing cURL capability is named in the status report.');
+        $this->assertStringContainsString(
+          'cURL',
+          (string) $requirement['description'],
+          'A missing cURL capability is named in the status report.'
+        );
       }
       $this->assertCount(0, $history);
     }
@@ -164,8 +171,24 @@ final class SidecarTransportTest extends UnitTestCase {
     $stack->push(Middleware::history($history));
     $config = $this->getConfigFactoryStub(['sdc_islands.ssr' => ['timeout' => 2, 'breaker_ttl' => 30]]);
     $logger = $this->createMock(LoggerInterface::class);
-    $breaker = new CircuitBreaker(new KeyValueMemoryFactory(), $this->createMock(CacheTagsInvalidatorInterface::class), $config, $this->createMock(TimeInterface::class), $logger);
-    $transport = new SidecarTransport([], 'sidecar', [], new Client(['handler' => $stack]), $config, new Settings($settings), $logger, $breaker, $unixSocketSupport);
+    $breaker = new CircuitBreaker(
+      new KeyValueMemoryFactory(),
+      $this->createMock(CacheTagsInvalidatorInterface::class),
+      $config,
+      $this->createMock(TimeInterface::class),
+      $logger
+    );
+    $transport = new SidecarTransport(
+      [],
+      'sidecar',
+      [],
+      new Client(['handler' => $stack]),
+      $config,
+      new Settings($settings),
+      $logger,
+      $breaker,
+      $unixSocketSupport
+    );
     $transport->setStringTranslation($this->getStringTranslationStub());
     return [$transport, $history];
   }

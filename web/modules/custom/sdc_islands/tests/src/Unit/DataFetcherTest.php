@@ -61,9 +61,12 @@ final class DataFetcherTest extends UnitTestCase {
 
     $router = $this->createMock(RequestMatcherInterface::class);
     $router->method('matchRequest')->willReturnCallback(static fn (Request $request): array => [
-      RouteObjectInterface::ROUTE_OBJECT => new Route($request->getPathInfo(), options: str_starts_with($request->getPathInfo(), '/fragment/')
-        ? [DataFetcher::NO_SSR_FETCH_OPTION => TRUE]
-        : []),
+      RouteObjectInterface::ROUTE_OBJECT => new Route(
+        $request->getPathInfo(),
+        options: str_starts_with($request->getPathInfo(), '/fragment/')
+          ? [DataFetcher::NO_SSR_FETCH_OPTION => TRUE]
+          : []
+      ),
     ]);
 
     $kernel = $this->createMock(HttpKernelInterface::class);

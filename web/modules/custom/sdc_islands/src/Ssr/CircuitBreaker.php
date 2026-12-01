@@ -148,11 +148,14 @@ final class CircuitBreaker implements EventSubscriberInterface {
     $state['failures']++;
     if ($state['opened'] !== NULL || $state['failures'] >= self::FAILURE_THRESHOLD) {
       if ($state['opened'] === NULL) {
-        $this->logger->warning('SSR target @key failed in @count requests in a row; rendering client-only for @ttl s before trying again.', [
-          '@key' => $key,
-          '@count' => $state['failures'],
-          '@ttl' => $this->ttl(),
-        ]);
+        $this->logger->warning(
+          'SSR target @key failed in @count requests in a row; rendering client-only for @ttl s before trying again.',
+          [
+            '@key' => $key,
+            '@count' => $state['failures'],
+            '@ttl' => $this->ttl(),
+          ]
+        );
       }
       $state['opened'] = $this->time->getCurrentMicroTime();
     }

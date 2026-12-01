@@ -22,7 +22,9 @@ final class IslandSettings {
    *   The settings, empty when the component has none.
    */
   public static function fromDefinition(mixed $definition): array {
-    $third_party = \is_array($definition) && \is_array($definition['thirdPartySettings'] ?? NULL) ? $definition['thirdPartySettings'] : [];
+    $third_party = \is_array($definition) && \is_array($definition['thirdPartySettings'] ?? NULL)
+      ? $definition['thirdPartySettings']
+      : [];
     return \is_array($third_party['sdc_islands'] ?? NULL) ? $third_party['sdc_islands'] : [];
   }
 

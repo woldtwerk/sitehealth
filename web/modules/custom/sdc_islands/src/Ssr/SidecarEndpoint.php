@@ -52,7 +52,9 @@ final class SidecarEndpoint {
       if ($socket === NULL) {
         throw new \InvalidArgumentException('A Unix sidecar endpoint must use unix:///absolute/path/to.sock.');
       }
-      $option = \defined('CURLOPT_UNIX_SOCKET_PATH') ? (int) \constant('CURLOPT_UNIX_SOCKET_PATH') : self::UNIX_SOCKET_CURL_OPTION;
+      $option = \defined('CURLOPT_UNIX_SOCKET_PATH')
+        ? (int) \constant('CURLOPT_UNIX_SOCKET_PATH')
+        : self::UNIX_SOCKET_CURL_OPTION;
       return [
         'http://localhost' . $path,
         [

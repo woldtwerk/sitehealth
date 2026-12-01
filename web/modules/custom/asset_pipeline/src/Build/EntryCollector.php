@@ -57,7 +57,11 @@ final class EntryCollector {
     $entries = [];
     foreach ($this->libraries() as $library) {
       foreach (\is_array($library['js'] ?? NULL) ? $library['js'] : [] as $asset) {
-        if (\is_array($asset) && ($asset['type'] ?? 'file') === 'file' && \is_string($asset['data'] ?? NULL) && self::applies($asset['data'], $suffixes)) {
+        if (\is_array($asset)
+          && ($asset['type'] ?? 'file') === 'file'
+          && \is_string($asset['data'] ?? NULL)
+          && self::applies($asset['data'], $suffixes)
+        ) {
           $entries[] = $asset['data'];
         }
       }
@@ -69,7 +73,10 @@ final class EntryCollector {
     foreach (\is_array($entries) ? $entries : [] as $entry) {
       $path = \is_string($entry) ? $this->relative($entry) : NULL;
       if ($path === NULL || !self::applies($path, $suffixes)) {
-        $this->logger->warning('Skipping the build entry @entry: not a TS/TSX/JSX file or a source of a source compiler below the Drupal root.', ['@entry' => \is_string($entry) ? $entry : get_debug_type($entry)]);
+        $this->logger->warning(
+          'Skipping the build entry @entry: not a TS/TSX/JSX file or a source of a source compiler below the Drupal root.',
+          ['@entry' => \is_string($entry) ? $entry : get_debug_type($entry)]
+        );
         continue;
       }
       $normalized[$path] = $path;
@@ -91,7 +98,11 @@ final class EntryCollector {
     $stylesheets = [];
     foreach ($this->libraries() as $library) {
       foreach (\is_array($library['css'] ?? NULL) ? $library['css'] : [] as $asset) {
-        if (\is_array($asset) && ($asset['type'] ?? 'file') === 'file' && \is_string($asset['data'] ?? NULL) && ($path = $this->relative($asset['data'])) !== NULL) {
+        if (\is_array($asset)
+          && ($asset['type'] ?? 'file') === 'file'
+          && \is_string($asset['data'] ?? NULL)
+          && ($path = $this->relative($asset['data'])) !== NULL
+        ) {
           $stylesheets[$path] = $path;
         }
       }
@@ -117,7 +128,11 @@ final class EntryCollector {
    *   The library definitions.
    */
   private function libraries(): \Generator {
-    $extensions = array_merge(['core'], array_keys($this->moduleHandler->getModuleList()), array_keys($this->themeHandler->listInfo()));
+    $extensions = array_merge(
+      ['core'],
+      array_keys($this->moduleHandler->getModuleList()),
+      array_keys($this->themeHandler->listInfo())
+    );
     foreach ($extensions as $extension) {
       foreach ($this->libraryDiscovery->getLibrariesByExtension($extension) as $library) {
         if (\is_array($library)) {

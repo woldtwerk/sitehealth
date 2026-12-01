@@ -140,7 +140,9 @@ final class ImportMapRenderer {
       return $url;
     }
     $query = $entry['version'] === -1 ? $this->assetQueryString->get() : 'v=' . $entry['version'];
-    return $url . (str_contains($entry['data'], '?') ? '&' : '?') . ($entry['cache'] ? $query : (string) $this->time->getRequestTime());
+    return $url
+      . (str_contains($entry['data'], '?') ? '&' : '?')
+      . ($entry['cache'] ? $query : (string) $this->time->getRequestTime());
   }
 
   /**

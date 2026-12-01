@@ -114,7 +114,9 @@ final class IslandSsr implements TrustedCallbackInterface {
     // Every island carries the import map, which holds compiled asset_pipeline
     // URLs: a new build must invalidate the cached island, whether it is
     // server-rendered below or not.
-    BubbleableMetadata::createFromRenderArray($element)->addCacheableDependency($this->importMap->getCacheableMetadata())->applyTo($element);
+    BubbleableMetadata::createFromRenderArray($element)
+      ->addCacheableDependency($this->importMap->getCacheableMetadata())
+      ->applyTo($element);
 
     $url = $element['#sdc_ssr_module'] ?? $element['#component_url'] ?? NULL;
     $props = \is_array($element['#props'] ?? NULL) ? $element['#props'] : [];

@@ -33,7 +33,9 @@ final class RequirementsHooks {
   public function runtimeRequirements(): array {
     $description = match (TRUE) {
       $this->esbuild->isActive() => '',
-      !$this->esbuild->isLoaded() => $this->t('Build FrankenPHP with the Go extension for in-process transforms: ddev frankenphp-build'),
+      !$this->esbuild->isLoaded() => $this->t(
+        'Build FrankenPHP with the Go extension for in-process transforms: ddev frankenphp-build'
+      ),
       default => $this->t("The extension is loaded, but \$settings['asset_pipeline_esbuild_extension'] turns it off."),
     };
     return [

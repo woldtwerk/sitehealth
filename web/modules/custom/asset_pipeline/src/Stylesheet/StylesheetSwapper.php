@@ -68,7 +68,11 @@ final class StylesheetSwapper {
         $file = $manifest->stylesheet($source);
       }
       if ($file === NULL) {
-        $this->logger->error('@source has no compiled stylesheet in the asset build; it is left out of the page. See the status report and run "drush asset-pipeline:build".', ['@source' => $source]);
+        $this->logger->error(
+          '@source has no compiled stylesheet in the asset build; it is left out of the page. '
+          . 'See the status report and run "drush asset-pipeline:build".',
+          ['@source' => $source]
+        );
         unset($css[$key]);
         continue;
       }
@@ -104,7 +108,9 @@ final class StylesheetSwapper {
    */
   private function source(string $path): string {
     $real = realpath($this->appRoot . '/' . ltrim($path, '/'));
-    return $real !== FALSE && str_starts_with($real, $this->appRoot . '/') ? substr($real, \strlen($this->appRoot) + 1) : Manifest::entryKey($path, $this->appRoot);
+    return $real !== FALSE && str_starts_with($real, $this->appRoot . '/')
+      ? substr($real, \strlen($this->appRoot) + 1)
+      : Manifest::entryKey($path, $this->appRoot);
   }
 
 }

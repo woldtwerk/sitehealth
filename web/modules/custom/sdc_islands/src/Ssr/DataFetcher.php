@@ -194,7 +194,10 @@ final class DataFetcher {
       $is_jsonapi = $target !== NULL && str_starts_with(parse_url($target, PHP_URL_PATH) ?: '', $jsonapi_prefix);
       $allowed = $replay ? $policy->allows($reported) : $is_jsonapi;
       if ($target === NULL || !$allowed) {
-        $this->logger->warning('SSR prefetch refused for @url: not allowed by the current SSR prefetch policy.', ['@url' => $url]);
+        $this->logger->warning(
+          'SSR prefetch refused for @url: not allowed by the current SSR prefetch policy.',
+          ['@url' => $url]
+        );
         $responses[$url] = ['status' => 403, 'contentType' => 'text/plain', 'body' => ''];
         continue;
       }
@@ -269,7 +272,10 @@ final class DataFetcher {
       }
       $responses[$url] = [
         'status' => $response->getStatusCode(),
-        'contentType' => (string) $response->headers->get('Content-Type', $is_jsonapi ? 'application/vnd.api+json' : 'text/plain'),
+        'contentType' => (string) $response->headers->get(
+          'Content-Type',
+          $is_jsonapi ? 'application/vnd.api+json' : 'text/plain'
+        ),
         'body' => $body,
       ];
     }
@@ -353,7 +359,12 @@ final class DataFetcher {
     if ($parts === FALSE || !isset($parts['path']) || str_contains($parts['path'], '..')) {
       return NULL;
     }
-    if (isset($parts['host']) && strcasecmp($parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''), $current->getHttpHost()) !== 0) {
+    if (isset($parts['host'])
+      && strcasecmp(
+        $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : ''),
+        $current->getHttpHost()
+      ) !== 0
+    ) {
       return NULL;
     }
     if (!isset($parts['host']) && !str_starts_with($url, '/')) {

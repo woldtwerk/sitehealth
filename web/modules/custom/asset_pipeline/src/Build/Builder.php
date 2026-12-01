@@ -181,7 +181,11 @@ final class Builder {
         else {
           $compiler = $this->sourceCompilers->createCompiler($compiler_id);
           if (!$compiler->isAvailable()) {
-            throw new \RuntimeException(\sprintf('The source compiler "%s" is not available here, so %s cannot be built; see the status report.', $compiler_id, implode(', ', $group)));
+            throw new \RuntimeException(\sprintf(
+              'The source compiler "%s" is not available here, so %s cannot be built; see the status report.',
+              $compiler_id,
+              implode(', ', $group)
+            ));
           }
           $result = $compiler->build($request);
         }
@@ -251,7 +255,10 @@ final class Builder {
         $this->moduleHandler->invokeAll('asset_pipeline_build', [$manifest]);
       }
       catch (\Throwable $e) {
-        $this->logger->error('An implementation of hook_asset_pipeline_build() failed: @message', ['@message' => $e->getMessage()]);
+        $this->logger->error(
+          'An implementation of hook_asset_pipeline_build() failed: @message',
+          ['@message' => $e->getMessage()]
+        );
       }
       return $manifest;
     }
@@ -287,7 +294,10 @@ final class Builder {
       return $this->manifestStorage->load();
     }
     try {
-      $this->logger->warning('Building assets on demand: @reason. Run "drush asset-pipeline:build" during deployment instead.', ['@reason' => $reason]);
+      $this->logger->warning(
+        'Building assets on demand: @reason. Run "drush asset-pipeline:build" during deployment instead.',
+        ['@reason' => $reason]
+      );
       return $this->buildLocked();
     }
     catch (\Throwable $e) {

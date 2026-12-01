@@ -42,7 +42,8 @@ final class StylesheetCompiler {
   public function fingerprints(): array {
     $parts = [];
     foreach ($this->cssPreprocessors->getBuildAwarePreprocessors() as $preprocessor) {
-      $parts[] = $preprocessor->getPluginId() . ':' . ($preprocessor->isAvailable() ? $preprocessor->fingerprint() : 'unavailable');
+      $parts[] = $preprocessor->getPluginId()
+        . ':' . ($preprocessor->isAvailable() ? $preprocessor->fingerprint() : 'unavailable');
     }
     return $parts;
   }
@@ -68,11 +69,14 @@ final class StylesheetCompiler {
     $stylesheets = [];
     $inputs = [];
     foreach ($preprocessors as $preprocessor) {
-      $sources = array_values(array_filter($candidates, fn(string $path): bool => !isset($stylesheets[$path]) && $preprocessor->applies([
-        'type' => 'file',
-        'data' => $path,
-        'preprocess' => TRUE,
-      ])));
+      $sources = array_values(array_filter(
+        $candidates,
+        fn(string $path): bool => !isset($stylesheets[$path]) && $preprocessor->applies([
+          'type' => 'file',
+          'data' => $path,
+          'preprocess' => TRUE,
+        ])
+      ));
       if ($sources === []) {
         continue;
       }
@@ -130,7 +134,10 @@ final class StylesheetCompiler {
     $file = basename($source, '.css') . '-' . substr(hash('xxh64', $source . "\0" . $css), 0, 8) . '.css';
     $uri = ManifestStorage::storeUri($file);
     $directory = ManifestStorage::CSS_DIRECTORY;
-    if (!$this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS)) {
+    if (!$this->fileSystem->prepareDirectory(
+      $directory,
+      FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS
+    )) {
       throw new \RuntimeException("The directory $directory is not writable.");
     }
     // Same directory as the target, so rename() is atomic.
@@ -158,7 +165,8 @@ final class StylesheetCompiler {
   private function rebaseUrls(string $css, string $source): string {
     $base = \dirname($source) . '/';
     // Ignore external and absolute paths and fragments, like core.
-    return preg_replace_callback('/url\(\s*[\'"]?(?![a-z]+:|\/+|#|%23)([^\'")]+)[\'"]?\s*\)/i', function (array $matches) use ($base): string {
+    $pattern = '/url\(\s*[\'"]?(?![a-z]+:|\/+|#|%23)([^\'")]+)[\'"]?\s*\)/i';
+    return preg_replace_callback($pattern, function (array $matches) use ($base): string {
       $path = $base . $matches[1];
       $last = '';
       while ($path !== $last) {

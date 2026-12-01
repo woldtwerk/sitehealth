@@ -45,7 +45,9 @@ final class ImportMapAttachmentsProcessor implements AttachmentsResponseProcesso
       $assets = AttachedAssets::createFromRenderArray(['#attached' => $attachments]);
       // Like core: libraries the client reports as loaded are not preloaded.
       $ajax_page_state = $this->requestStack->getCurrentRequest()?->attributes->get('ajax_page_state');
-      $loaded = \is_array($ajax_page_state) && \is_string($ajax_page_state['libraries'] ?? NULL) ? $ajax_page_state['libraries'] : '';
+      $loaded = \is_array($ajax_page_state) && \is_string($ajax_page_state['libraries'] ?? NULL)
+        ? $ajax_page_state['libraries']
+        : '';
       $assets->setAlreadyLoadedLibraries($loaded === '' ? [] : explode(',', $loaded));
 
       $head = $this->renderer->render($this->resolver->getImportMap())

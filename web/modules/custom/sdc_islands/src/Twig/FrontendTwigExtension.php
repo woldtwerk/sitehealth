@@ -77,9 +77,11 @@ final class FrontendTwigExtension extends AbstractExtension {
     [$props, $slots] = $this->inputs($component, $context);
     $source = $this->componentSource->find($component);
     if ($source === NULL) {
-      $this->logger->warning('Component "@component" calls island() but has no source file of any island renderer next to its component.yml; rendering its fallback slot only.', [
-        '@component' => $component->getPluginId(),
-      ]);
+      $this->logger->warning(
+        'Component "@component" calls island() but has no source file of any island renderer '
+        . 'next to its component.yml; rendering its fallback slot only.',
+        ['@component' => $component->getPluginId()]
+      );
       $fallback = $slots['fallback'] ?? [];
       return \is_array($fallback) ? $fallback : ['#plain_text' => \is_scalar($fallback) ? (string) $fallback : ''];
     }

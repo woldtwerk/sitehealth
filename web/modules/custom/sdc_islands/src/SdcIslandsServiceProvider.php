@@ -20,7 +20,10 @@ final class SdcIslandsServiceProvider extends ServiceProviderBase {
    */
   public function alter(ContainerBuilder $container): void {
     $base_path = $container->hasParameter('jsonapi.base_path') ? $container->getParameter('jsonapi.base_path') : NULL;
-    $container->setParameter('sdc_islands.jsonapi_base_path', \is_string($base_path) && $base_path !== '' ? $base_path : '/jsonapi');
+    $container->setParameter(
+      'sdc_islands.jsonapi_base_path',
+      \is_string($base_path) && $base_path !== '' ? $base_path : '/jsonapi'
+    );
   }
 
 }

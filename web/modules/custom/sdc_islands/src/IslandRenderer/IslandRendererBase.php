@@ -116,7 +116,16 @@ abstract class IslandRendererBase extends PluginBase implements IslandRendererIn
    * @return array<mixed>
    *   The astro_island render array.
    */
-  protected function astroIsland(Component $component, string $source, array $props, array $slots, ?string $directive, CacheableMetadata $cacheability, AssetUrlResolver $asset_url_resolver, ImportMap $import_map): array {
+  protected function astroIsland(
+    Component $component,
+    string $source,
+    array $props,
+    array $slots,
+    ?string $directive,
+    CacheableMetadata $cacheability,
+    AssetUrlResolver $asset_url_resolver,
+    ImportMap $import_map,
+  ): array {
     $island_attributes = ['data-component-id' => $component->getPluginId()];
     if ($directive !== NULL) {
       $island_attributes['client'] = $directive;
@@ -143,7 +152,10 @@ abstract class IslandRendererBase extends PluginBase implements IslandRendererIn
       '#attributes' => $island_attributes,
       // The import map stays attached even for HTML only: if SSR fails,
       // IslandSsr falls back to a working client-only island, which needs it.
-      '#attached' => ['import_maps' => $import_map->get($this->getPluginId()), 'html_head' => $preloads] + ($library !== NULL ? ['library' => [$library]] : []),
+      '#attached' => [
+        'import_maps' => $import_map->get($this->getPluginId()),
+        'html_head' => $preloads,
+      ] + ($library !== NULL ? ['library' => [$library]] : []),
       '#sdc_client' => $directive,
       '#sdc_server_only' => $directive === NULL,
       '#sdc_source' => $source,
