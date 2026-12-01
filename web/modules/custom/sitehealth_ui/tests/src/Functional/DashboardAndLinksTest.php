@@ -7,6 +7,7 @@ namespace Drupal\Tests\sitehealth_ui\Functional;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Entity\ScanRun;
 use Drupal\sitehealth_core\Scan\ScanManager;
+use Drupal\sitehealth_core\Scan\ScanRepository;
 use Drupal\Tests\BrowserTestBase;
 use Drupal\user\UserInterface;
 use PHPUnit\Framework\Attributes\Group;
@@ -112,6 +113,7 @@ final class DashboardAndLinksTest extends BrowserTestBase {
       'project' => $this->project->id(),
       'status' => $status,
       'created' => $created,
+      'pages_total' => 1,
     ]);
     $run->save();
     return $run;
@@ -239,22 +241,43 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('A scan is currently active.');
     $this->assertSession()->linkExists('Refresh status');
 
-    // A completed run shows its page count and the broken links of that run.
+    // A completed run shows its page count, its aggregates and the broken
+    // links of that run.
     $runs = $this->runs();
     $run = reset($runs);
     $this->assertInstanceOf(ScanRun::class, $run);
-    $run->set('status', 'completed')->set('finished', 200)->set('pages_total', 7)->save();
+    $run->set('status', 'completed')->set('finished', 200)->set('pages_total', 7)
+      ->set('score_performance', '87.50')->set('score_seo', NULL)
+      ->set('pages_ok', 6)->set('pages_failed', 1)
+      ->set('issues_open', 3)->set('issues_new', 2)->set('issues_fixed', 1)
+      ->save();
     $page_id = $this->page();
     $this->insertLink((int) $run->id(), $page_id, 'https://www.example.com/broken', 404);
+    $this->assertSame((int) $run->id(), (int) $this->container
+      ->get(ScanRepository::class)->latestCrawledRun($this->project)?->id());
     $this->drupalGet($path);
     $this->assertSession()->pageTextContains('Completed');
     $this->assertSession()->pageTextContains('7');
+    foreach (['Performance score', 'Accessibility score', 'Best practices score', 'SEO score',
+      'Pages scanned successfully', 'Pages failed', 'Open issues', 'New issues', 'Fixed issues',
+    ] as $label) {
+      $this->assertSession()->pageTextContains($label);
+    }
+    $this->assertSession()->pageTextContains('87.50');
+    $this->assertSession()->pageTextContains('—');
     $this->assertSession()->pageTextContains('Broken links found: 1');
     $this->assertSession()->linkByHrefExists('/projects/' . $this->project->id() . '/links');
+
+    // A failed run keeps showing its aggregates and its error.
+    $run->set('status', 'failed')->set('error', 'No page could be audited.')->save();
+    $this->drupalGet($path);
+    $this->assertSession()->pageTextContains('Failed');
+    $this->assertSession()->pageTextContains('No page could be audited.');
+    $this->assertSession()->pageTextContains('87.50');
   }
 
   /**
-   * The table shows the latest completed run only, with a pager.
+   * The table shows the latest crawled run, with a pager.
    */
   public function testBrokenLinksPage(): void {
     $older = $this->createRun(100);
@@ -316,12 +339,12 @@ final class DashboardAndLinksTest extends BrowserTestBase {
   }
 
   /**
-   * Empty states: no completed scan, or none with broken links.
+   * Empty states: no crawled scan, or none with broken links.
    */
   public function testEmptyLinksStates(): void {
     $this->drupalLogin($this->member);
     $this->drupalGet('/projects/' . $this->project->id() . '/links');
-    $this->assertSession()->pageTextContains('No completed scan yet.');
+    $this->assertSession()->pageTextContains('No crawled scan yet.');
     $this->assertSession()->elementNotExists('css', 'main#main table');
 
     $this->createRun(100);

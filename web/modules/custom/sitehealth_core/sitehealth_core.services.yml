@@ -22,7 +22,12 @@ services:
     arguments:
       $lock: '@lock'
   Drupal\sitehealth_core\Scan\JobQueue: ~
+  Drupal\sitehealth_core\Scan\RunCompletion: ~
+  Drupal\sitehealth_core\Scan\ReportStore:
+    arguments:
+      $logger: '@logger.channel.sitehealth'
   Drupal\sitehealth_core\Scan\CrawlResultStore: ~
+  Drupal\sitehealth_core\Scan\AuditResultStore: ~
   Drupal\sitehealth_core\Scan\ScanRepository: ~
   Drupal\sitehealth_core\Access\WorkerTokenAccessCheck:
     tags:

@@ -42,7 +42,7 @@ final class ThemeHooks {
           'header' => NULL,
           'no_scan' => FALSE,
           'latest' => NULL,
-          'completed' => NULL,
+          'crawled' => NULL,
           'active' => FALSE,
           'refresh_url' => NULL,
           'start_form' => NULL,

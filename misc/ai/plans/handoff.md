@@ -1,4 +1,4 @@
-# Handoff: Sitehealth (state 2026-11-30)
+# Handoff: Sitehealth (state 2026-12-01)
 
 Internal UEBERBIT tool to scan websites (crawl, Lighthouse, axe, broken links)
 with projects, scores and trends. Spec: `docs/sitehealth-spec.md`. Shell/admin
@@ -11,8 +11,9 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 | 1. Stack running | done | `bd63472`, `c316806`, `392ca0b` |
 | 2. Data model + access | done | `fd87072` |
 | 3. Worker API + crawl | done, see `misc/ai/plans/worker-api-crawl.md` | `feat: :sparkles: add the worker API and the crawl worker` |
-| 4. Lighthouse/axe, aggregation, Mercure events | not started | – |
-| 5. UI | shell, navigation, admin pages, projects list/forms, favicon, project form island and toasts done; dashboard (scan start and status only, see `misc/ai/plans/dashboard-scan.md`) and broken links done; pages, issues, history are placeholders | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
+| 4a. Lighthouse/axe, issues, aggregation | done, see `misc/ai/plans/audit-lighthouse-axe.md` | `feat: :sparkles: audit pages with Lighthouse and axe` |
+| 4b. Mercure events | not started | – |
+| 5. UI | shell, navigation, admin pages, projects list/forms, favicon, project form island and toasts done; dashboard (scan start, status, scores and counts, see `misc/ai/plans/dashboard-scan.md`) and broken links done; pages, issues, history are placeholders | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
 | 6. Retention cron | not started | – |
 
 Other commits: `d160eac` (spec + plan), `9155002` (config export, 163 files).
@@ -54,10 +55,15 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   `hidden.module.css` overridden (`.visually-hidden` re-added in a layer).
 
 ### Verified
-- PHPUnit: `sitehealth_core` 45, `sitehealth_ui` 51, `sdc_islands` Unit/Kernel
-  green. Theme + `sdc_islands` vite-plus tests green.
+- 2026-12-01: all PHPUnit tests under `modules/custom` pass (`run-tests.sh`
+  exits 1 on doc-comment deprecations in older test classes). Worker: 65 tests
+  and 16 browser tests, typecheck clean. Theme + `sdc_islands` vite-plus tests
+  last run 2026-11-30.
 - `pnpm run lint:js` / `lint:css` exit 0 (TS/TSX linting enabled; see
-  `eslint.config.mjs`). phpstan/phpcs clean on module `src`.
+  `eslint.config.mjs`). `lint:php` and `lint:phpstan` fail on findings listed
+  under known issues; phpstan is clean on the PHP source changed in step 4a.
+- Real scan of `https://www.ueberbit.de` (1 page, mobile + desktop): completed
+  in 37 s with scores, issues and both reports.
 - Browser (Chrome): htmx navigation without reloads, project create (with a
   validation error) / edit / switch / delete, admin pages, tabs view
   transition, menus.
@@ -86,23 +92,40 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   lazy island, commit there.
 
 ### Next work (recommended order)
-1. Spec step 4: Lighthouse + axe jobs, storage, aggregation, Mercure events
-   (Drupal publishes; subscriber JWT cookie; client `EventSource` →
-   `htmx.trigger`).
+1. Spec step 4b: Mercure events (Drupal publishes; subscriber JWT cookie;
+   client `EventSource` → `htmx.trigger`). Not planned yet.
 2. Spec step 5 screens: pages, issues, history (server-rendered tables, htmx);
    score cards and trend chart on the dashboard; cancel button and filters.
+   Until the issues screen exists, issues are only counted on the dashboard.
 3. Spec step 6: retention cron.
 
-### Worker (step 3)
+### Worker (steps 3 and 4a)
 - Start scans on the project dashboard or with
   `ddev drush sitehealth:scan <project_id>`; cancel them with
   `sitehealth:scan-cancel <run_id>`. No cancel button and no scheduler yet.
 - The token is `SITEHEALTH_WORKER_TOKEN` in `.ddev/.env`.
-- Step 4 needs its own SSRF protection for the browser (it resolves DNS
-  itself), and a successful crawl must then queue page audits instead of
-  completing the run.
+- Restart the worker after changing its code or dependencies (`ddev restart`
+  when `.ddev/docker-compose.worker.yaml` changed). Browser tests only run in
+  the worker container (command in `worker/README.md`).
+- The browser reaches the network only through the worker's filtering proxy.
+- Chromium's sandbox is off by default. Before production, enable it and
+  restrict outbound network access (`worker/README.md`).
+- At most 2 audits of a run are leased at once, and one worker runs one job at
+  a time: 500 pages take roughly 5 hours (extrapolated from one page). No new
+  scan of the project can start meanwhile.
+- Raw reports are in `private://sitehealth/reports/` (here `/private/`, ignored
+  by git); each page keeps those of its 5 newest runs.
 
 ### Known issues / tech debt
+- Audit follow-ups (low): report files stay behind if deleting them fails or
+  PHP dies between write and transaction; Chromium's debugging port is picked
+  before Chromium binds it; the proxy has no upstream timeout or socket cap
+  beyond the 180 s job limit; a result Drupal rejects is retried like any
+  failure, and its reason is only in the worker log.
+- `lint:php` fails on existing findings (mostly `asset_pipeline`,
+  `sdc_islands`, `importmap_polyfill`; none in files changed in step 4a).
+- `lint:phpstan` fails (336 findings), including `mixed` type errors in
+  `sitehealth_core` / `sitehealth_ui` tests, new ones among them.
 - Member pages are `UNCACHEABLE` in Dynamic Page Cache (`user` context from
   membership access). Option: custom cache context for the user's accessible
   project set. Admin routes are uncacheable by core policy (`DenyAdminRoutes`).

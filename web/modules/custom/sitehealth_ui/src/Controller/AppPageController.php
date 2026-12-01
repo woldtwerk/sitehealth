@@ -115,7 +115,7 @@ final class AppPageController extends ControllerBase {
    */
   public function dashboard(Project $project): array {
     $latest = $this->scanRepository->latestRun($project);
-    $completed = $this->scanRepository->latestCompletedRun($project);
+    $crawled = $this->scanRepository->latestCrawledRun($project);
 
     // Saving a run invalidates the entity list tag, so the dashboard never
     // needs a cache clear to show a new status.
@@ -125,13 +125,14 @@ final class AppPageController extends ControllerBase {
     $access = $project->access('scan', NULL, TRUE);
     assert($access instanceof AccessResultInterface);
     $cacheability->addCacheableDependency($access);
-    foreach ([$latest, $completed] as $run) {
+    foreach ([$latest, $crawled] as $run) {
       if ($run instanceof ScanRun) {
         $cacheability->addCacheableDependency($run);
       }
     }
 
     $latest_info = NULL;
+    $labels = [];
     $active = FALSE;
     if ($latest !== NULL) {
       $active = in_array($latest->get('status')->getString(), ['queued', 'running'], TRUE);
@@ -145,12 +146,34 @@ final class AppPageController extends ControllerBase {
         'pages_total' => (string) (int) $latest->get('pages_total')->getString(),
         'error' => $latest->get('status')->getString() === 'failed' ? $latest->get('error')->getString() : '',
       ];
+      // A completed run, or a failed one whose audits observed pages, has
+      // aggregates worth showing in the latest-run box.
+      $aggregates = $latest->get('status')->getString() === 'completed'
+        || ($latest->get('status')->getString() === 'failed'
+          && (int) $latest->get('pages_ok')->getString() + (int) $latest->get('pages_failed')->getString() > 0);
+      $latest_info['aggregates'] = $aggregates;
+      if ($aggregates) {
+        foreach (['score_performance', 'score_accessibility', 'score_best_practices', 'score_seo'] as $field) {
+          $value = $latest->get($field)->getString();
+          $latest_info[$field] = $value === '' ? '—' : $value;
+        }
+        foreach (['pages_ok', 'pages_failed', 'issues_open', 'issues_new', 'issues_fixed'] as $field) {
+          $latest_info[$field] = (string) (int) $latest->get($field)->getString();
+          $labels[$field] = $this->fieldTitle($latest, $field);
+        }
+        $labels['scores'] = [
+          'performance' => $this->fieldTitle($latest, 'score_performance'),
+          'accessibility' => $this->fieldTitle($latest, 'score_accessibility'),
+          'best_practices' => $this->fieldTitle($latest, 'score_best_practices'),
+          'seo' => $this->fieldTitle($latest, 'score_seo'),
+        ];
+      }
     }
-    $completed_info = NULL;
-    if ($completed !== NULL) {
-      $completed_info = [
-        'date' => $this->date($completed, 'created'),
-        'broken_links' => (string) $this->scanRepository->countBrokenLinks($completed),
+    $crawled_info = NULL;
+    if ($crawled !== NULL) {
+      $crawled_info = [
+        'date' => $this->date($crawled, 'created'),
+        'broken_links' => (string) $this->scanRepository->countBrokenLinks($crawled),
         'url' => Url::fromRoute('sitehealth_ui.links', ['project' => $project->id()])->toString(),
       ];
     }
@@ -167,7 +190,7 @@ final class AppPageController extends ControllerBase {
       '#header' => $this->header($this->t('Dashboard'), $project),
       '#no_scan' => $latest === NULL,
       '#latest' => $latest_info,
-      '#completed' => $completed_info,
+      '#crawled' => $crawled_info,
       '#active' => $active,
       '#refresh_url' => Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString(),
       '#start_form' => $active ? NULL : $start_form,
@@ -182,11 +205,11 @@ final class AppPageController extends ControllerBase {
         'pages_total' => (string) $this->t('Pages total'),
         'error' => (string) $this->t('Error message'),
         'no_scan' => (string) $this->t('No scan yet.'),
-        'last_completed' => (string) $this->t('Last completed scan'),
+        'last_crawled' => (string) $this->t('Last crawled scan'),
         'broken_links' => (string) $this->t('Broken links found'),
         'active' => (string) $this->t('A scan is currently active. This page does not update by itself.'),
         'refresh' => (string) $this->t('Refresh status'),
-      ],
+      ] + $labels,
     ];
     $build['#cache'] = [
       'contexts' => $cacheability->getCacheContexts(),
@@ -231,9 +254,9 @@ final class AppPageController extends ControllerBase {
    *   A render array.
    */
   public function links(Project $project): array {
-    // Links are written while a run is still running: the latest completed
-    // run is the only one with a full set of broken links.
-    $run = $this->scanRepository->latestCompletedRun($project);
+    // Links are stored atomically with the crawl result: the newest crawled
+    // run has them, even while its audits are still running or all failed.
+    $run = $this->scanRepository->latestCrawledRun($project);
     $cacheability = CacheableMetadata::createFromObject($project)
       ->addCacheTags(['sitehealth_scan_run_list'])
       ->addCacheContexts([
@@ -245,7 +268,7 @@ final class AppPageController extends ControllerBase {
     $pager = NULL;
     $empty = NULL;
     if ($run === NULL) {
-      $empty = (string) $this->t('No completed scan yet.');
+      $empty = (string) $this->t('No crawled scan yet.');
     }
     else {
       $cacheability->addCacheableDependency($run);
@@ -333,6 +356,14 @@ final class AppPageController extends ControllerBase {
     $value = $run->get($field)->getString();
     $label = is_array($allowed) ? ($allowed[$value] ?? NULL) : NULL;
     return is_string($label) || $label instanceof \Stringable ? (string) $label : $value;
+  }
+
+  /**
+   * The translated label of a run field.
+   */
+  private function fieldTitle(ScanRun $run, string $field): string {
+    $label = $run->getFieldDefinition($field)?->getLabel();
+    return is_string($label) || $label instanceof \Stringable ? (string) $label : $field;
   }
 
   /**

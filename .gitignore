@@ -15,6 +15,7 @@
 node_modules
 
 # Ignore environment shared files
+/private/
 /web/sites/*/files/
 /web/sites/*/private/
 /web/sites/*/settings.local.php

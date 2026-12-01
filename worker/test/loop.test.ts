@@ -1,6 +1,6 @@
 import type { ApiClient, ResultOutcome } from '../src/api.ts'
 import type { FetchOptions, SiteResponse } from '../src/http.ts'
-import type { Job } from '../src/types.ts'
+import type { AuditResult, Job } from '../src/types.ts'
 import { describe, expect, it } from 'vitest'
 import { runLoop } from '../src/loop.ts'
 import { testConfig, waitFor } from './helpers.ts'
@@ -17,6 +17,27 @@ function job(): Job {
       includePatterns: [],
       excludePatterns: [],
     },
+  }
+}
+
+function auditJob(): Job {
+  return {
+    id: 12,
+    type: 'audit',
+    leaseToken: 'a'.repeat(64),
+    leaseSeconds: 0.04,
+    page: { url: 'http://127.0.0.1/page', desktop: true },
+  }
+}
+
+function auditResult(): AuditResult {
+  return {
+    audits: [{
+      formFactor: 'mobile',
+      scores: { performance: 87, accessibility: 92.5, bestPractices: 100, seo: null },
+      report: null,
+    }],
+    axe: { violations: 1, incomplete: 0, issues: [] },
   }
 }
 
@@ -126,6 +147,100 @@ describe('job loop', () => {
       expect(captured.body?.status).toBe('completed')
       expect(captured.body?.pages).toEqual(['http://127.0.0.1/'])
       expect(captured.body?.brokenLinks).toEqual([])
+    }
+    finally {
+      shutdown.abort()
+      await running
+    }
+  })
+
+  it('reports a failure when Drupal rejects the result', async () => {
+    let claimCount = 0
+    const bodies: Record<string, unknown>[] = []
+    const api: ApiClient = {
+      claim: async () => {
+        claimCount++
+        return claimCount === 1 ? auditJob() : null
+      },
+      heartbeat: async () => 120,
+      postResult: async (_id, result): Promise<ResultOutcome> => {
+        bodies.push(result)
+        return result.status === 'completed' ? 'rejected' : 'stored'
+      },
+    }
+    const fetcher = { fetch: async (reference: string): Promise<SiteResponse> => response(reference) }
+    const shutdown = new AbortController()
+    const running = runLoop(api, fetcher, testConfig(), shutdown.signal, async () => auditResult())
+    try {
+      await waitFor(() => bodies.length === 2)
+      expect(bodies[1]).toEqual({
+        leaseToken: 'a'.repeat(64),
+        status: 'failed',
+        error: 'Drupal did not accept the result; see the worker log.',
+      })
+    }
+    finally {
+      shutdown.abort()
+      await running
+    }
+  })
+
+  it('dispatches an audit job and posts its result', async () => {
+    let claimCount = 0
+    const captured: { body: Record<string, unknown> | null, page: unknown } = { body: null, page: null }
+    const api: ApiClient = {
+      claim: async () => {
+        claimCount++
+        return claimCount === 1 ? auditJob() : null
+      },
+      heartbeat: async () => 120,
+      postResult: async (_id, result): Promise<ResultOutcome> => {
+        captured.body = result
+        return 'stored'
+      },
+    }
+    const expected = auditResult()
+    const auditor = async (page: unknown): Promise<AuditResult> => {
+      captured.page = page
+      return expected
+    }
+    const shutdown = new AbortController()
+    const running = runLoop(api, { fetch: async () => response('http://127.0.0.1/') }, testConfig(), shutdown.signal, auditor)
+    try {
+      await waitFor(() => captured.body !== null)
+      expect(captured.page).toEqual({ url: 'http://127.0.0.1/page', desktop: true })
+      expect(captured.body).toEqual({ leaseToken: 'a'.repeat(64), status: 'completed', ...expected })
+    }
+    finally {
+      shutdown.abort()
+      await running
+    }
+  })
+
+  it('posts a failure for an unknown job type', async () => {
+    let claimCount = 0
+    const captured: { body: Record<string, unknown> | null } = { body: null }
+    const api: ApiClient = {
+      claim: async () => {
+        claimCount++
+        return claimCount === 1 ? { ...job(), type: 'other' } as unknown as Job : null
+      },
+      heartbeat: async () => 120,
+      postResult: async (_id, result): Promise<ResultOutcome> => {
+        captured.body = result
+        return 'stored'
+      },
+    }
+    const auditor = async (): Promise<AuditResult> => auditResult()
+    const shutdown = new AbortController()
+    const running = runLoop(api, { fetch: async () => response('http://127.0.0.1/') }, testConfig(), shutdown.signal, auditor)
+    try {
+      await waitFor(() => captured.body !== null)
+      expect(captured.body).toEqual({
+        leaseToken: 'a'.repeat(64),
+        status: 'failed',
+        error: 'Unknown job type: other',
+      })
     }
     finally {
       shutdown.abort()

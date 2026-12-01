@@ -34,10 +34,13 @@ final class ScanRepository {
   }
 
   /**
-   * The newest completed run of a project.
+   * The newest run of a project whose crawl stored pages, in any status.
+   *
+   * A crawl stores all its links in one transaction, so those links are
+   * complete even while the audits are still running or have all failed.
    */
-  public function latestCompletedRun(Project $project): ?ScanRun {
-    return $this->newestRun($project, 'completed');
+  public function latestCrawledRun(Project $project): ?ScanRun {
+    return $this->newestRun($project, NULL, TRUE);
   }
 
   /**
@@ -87,9 +90,9 @@ final class ScanRepository {
   }
 
   /**
-   * Loads the newest run of a project, optionally limited to one status.
+   * Loads the newest run of a project, optionally limited by status or crawl.
    */
-  private function newestRun(Project $project, ?string $status = NULL): ?ScanRun {
+  private function newestRun(Project $project, ?string $status = NULL, bool $crawled = FALSE): ?ScanRun {
     $query = $this->entityTypeManager->getStorage('sitehealth_scan_run')
       ->getQuery()
       ->accessCheck(FALSE)
@@ -99,6 +102,9 @@ final class ScanRepository {
       ->range(0, 1);
     if ($status !== NULL) {
       $query->condition('status', $status);
+    }
+    if ($crawled) {
+      $query->condition('pages_total', 0, '>');
     }
     $ids = $query->execute();
     $id = reset($ids);

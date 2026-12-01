@@ -18,8 +18,8 @@ polling), the "Last scan" column of the project list, the other placeholders.
 The one place the UI reads scan data from; no SQL on custom tables in
 `sitehealth_ui`.
 
-- `latestRun(Project $project): ?ScanRun`: newest run of any status.
-- `latestCompletedRun(Project $project): ?ScanRun`: newest `completed` run.
+- `latestRun(Project $project): ?ScanRun`: newest run of any status (also used by the dashboard's latest-run box with its aggregates).
+- `latestCrawledRun(Project $project): ?ScanRun`: newest run with `pages_total > 0`, any status (a failed crawl and a cancel before the crawl leave 0).
 - `countBrokenLinks(ScanRun $run): int`: one `COUNT` on `sitehealth_link`, no
   join.
 - `brokenLinks(ScanRun $run, int $limit): array`: one page through core's pager
@@ -41,7 +41,7 @@ Server-rendered Twig, no island.
 - Latest run: status label (the field's allowed values), trigger, who started
   it (if known), created, started and finished (short date format, only when
   set), pages found (`pages_total`), the `error` of a failed run.
-- When a completed run exists: number of broken links with a link to the links
+- When a crawled run exists: number of broken links with a link to the links
   page, and the date of that run (it may be older than the latest run).
 - While the latest run is `queued` or `running`: no start button, a note that a
   scan is active and a "Refresh status" link to the dashboard.
@@ -60,12 +60,13 @@ by itself.
 
 ### Broken links page
 
-- Links of the latest **completed** run only: from step 4a on, links are stored
-  while the run is still `running`, so the latest run would show partial data.
+- Links of the latest **crawled** run: a crawl stores all its links in one
+  transaction, so they are complete even while the audits are still running or
+  have all failed. A failed crawl, or a cancel before the crawl, has no links.
 - Table: source page (path as text, linking to the URL), target URL, status code
   or error. 50 rows, core pager inside a `.drupal-admin` wrapper for its styles.
 - External anchors: `target="_blank" rel="nofollow noopener noreferrer"`.
-- Show the date of the scan. Empty states: no completed scan; no broken links.
+- Show the date of the scan. Empty states: no crawled scan; no broken links.
 - URLs and errors come from scanned sites: Twig autoescaping only, no `|raw`.
 
 ### Caching
@@ -85,14 +86,14 @@ occur in shipped configuration.
 
 ## Tests
 
-- Kernel (`sitehealth_core`): latest / latest completed run; links belong to the
+- Kernel (`sitehealth_core`): latest / latest crawled run; links belong to the
   given run only, order, paging, count.
 - Functional (`sitehealth_ui`): a member starts a scan (run and crawl job, with
   `triggered_by`); a simulated htmx submit answers with `HX-Location`; a
   non-member gets 403; a run started after the form was loaded leads to the
   message, not a second run; as administrator the dashboard shows the new status
   without a cache clear; the links table shows only the project's latest
-  completed run; pager; empty states.
+  crawled run; pager; empty states.
 - Update the tests that expect placeholders on dashboard and links.
 
 ## Docs

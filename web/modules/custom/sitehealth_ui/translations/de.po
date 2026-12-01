@@ -102,8 +102,8 @@ msgstr "Hier erscheinen bald alle Scans dieses Projekts."
 msgid "No scan yet."
 msgstr "Noch kein Scan."
 
-msgid "Last completed scan"
-msgstr "Letzter abgeschlossener Scan"
+msgid "Last crawled scan"
+msgstr "Letzter gecrawlter Scan"
 
 msgid "Broken links found"
 msgstr "Gefundene defekte Links"
@@ -123,8 +123,8 @@ msgstr "Scan in die Warteschlange gestellt."
 msgid "A scan is already active for this project."
 msgstr "Für dieses Projekt läuft bereits ein Scan."
 
-msgid "No completed scan yet."
-msgstr "Noch kein abgeschlossener Scan."
+msgid "No crawled scan yet."
+msgstr "Noch kein gecrawlter Scan."
 
 msgid "No broken links found."
 msgstr "Keine defekten Links gefunden."

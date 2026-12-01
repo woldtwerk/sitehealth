@@ -27,7 +27,9 @@ final class SchemaTest extends SitehealthKernelTestBase {
     $this->assertTrue($schema->indexExists('sitehealth_issue', 'project_status'));
     $this->assertTrue($schema->indexExists('sitehealth_link', 'scan_run_status'));
     $this->assertTrue($schema->indexExists('sitehealth_job', 'status_lease_expires'));
-    $this->assertTrue($schema->indexExists('sitehealth_job', 'scan_run_id'));
+    $this->assertTrue($schema->indexExists('sitehealth_job', 'scan_run_status'));
+    $this->assertFalse($schema->indexExists('sitehealth_job', 'scan_run_id'));
+    $this->assertTrue($schema->fieldExists('sitehealth_job', 'page_id'));
     $this->assertTrue($schema->indexExists('sitehealth_scan_run', 'sitehealth_scan_run__project_status_created'));
     $this->assertTrue($schema->indexExists('sitehealth_project__members', 'members_target_id'));
   }

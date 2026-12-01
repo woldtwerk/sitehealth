@@ -1,4 +1,5 @@
 import type { Config } from './config.ts'
+import type { Resolver } from './ssrf.ts'
 import { isIP } from 'node:net'
 import { Agent, fetch as undiciFetch } from 'undici'
 import { bareHost, isBlockedAddress, makeLookup } from './ssrf.ts'
@@ -139,11 +140,11 @@ export class SiteFetcher {
   private readonly agent: Agent
   private readonly gates = new Map<string, HostGate>()
 
-  constructor(config: Config) {
+  constructor(config: Config, resolver?: Resolver) {
     this.config = config
     // An Agent with an explicit dispatcher ignores any proxy configuration
     // from the environment.
-    this.agent = new Agent({ connect: { lookup: makeLookup(config.allowPrivateHosts) } })
+    this.agent = new Agent({ connect: { lookup: makeLookup(config.allowPrivateHosts, resolver) } })
   }
 
   async fetch(reference: string, options: FetchOptions = {}): Promise<SiteResponse> {

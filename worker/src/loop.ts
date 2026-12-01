@@ -1,7 +1,9 @@
 import type { ApiClient } from './api.ts'
 import type { Config } from './config.ts'
 import type { SiteFetcher } from './http.ts'
+import type { AuditPage, AuditResult } from './types.ts'
 import { completedBody, failedBody } from './api.ts'
+import { audit } from './audit.ts'
 import { crawl } from './crawl.ts'
 import { sleep } from './sleep.ts'
 import { shortError } from './urls.ts'
@@ -9,12 +11,20 @@ import { shortError } from './urls.ts'
 const IDLE_MS = 5000
 const MAX_BACKOFF_MS = 60_000
 
+export type Auditor = (
+  page: AuditPage,
+  fetcher: Pick<SiteFetcher, 'fetch'>,
+  config: Config,
+  signal: AbortSignal,
+) => Promise<AuditResult>
+
 async function runJob(
   job: NonNullable<Awaited<ReturnType<ApiClient['claim']>>>,
   api: ApiClient,
   fetcher: Pick<SiteFetcher, 'fetch'>,
   config: Config,
   shutdown: AbortSignal,
+  auditor: Auditor,
 ): Promise<void> {
   const controller = new AbortController()
   const onShutdown = (): void => controller.abort()
@@ -46,13 +56,28 @@ async function runJob(
   scheduleHeartbeat()
 
   try {
-    const result = await crawl(job.project, fetcher, config, controller.signal)
+    const type: unknown = job.type
+    if (type !== 'crawl' && type !== 'audit') {
+      throw new Error(`Unknown job type: ${String(type)}`)
+    }
+    const result = job.type === 'audit'
+      ? await auditor(job.page, fetcher, config, controller.signal)
+      : await crawl(job.project, fetcher, config, controller.signal)
     if (controller.signal.aborted) {
       return
     }
     const outcome = await api.postResult(job.id, completedBody(job.leaseToken, result), controller.signal)
     if (outcome !== 'stored') {
       console.warn(`Result for job ${job.id} was ${outcome}.`)
+    }
+    if (outcome === 'rejected') {
+      // Without this the job fails only when its lease runs out, and the run
+      // records that as the reason.
+      await api.postResult(
+        job.id,
+        failedBody(job.leaseToken, 'Drupal did not accept the result; see the worker log.'),
+        controller.signal,
+      )
     }
   }
   catch (error) {
@@ -77,6 +102,7 @@ export async function runLoop(
   fetcher: Pick<SiteFetcher, 'fetch'>,
   config: Config,
   shutdown: AbortSignal,
+  auditor: Auditor = audit,
 ): Promise<void> {
   let backoff = 1000
   while (!shutdown.aborted) {
@@ -91,7 +117,7 @@ export async function runLoop(
         continue
       }
       backoff = 1000
-      await runJob(job, api, fetcher, config, shutdown)
+      await runJob(job, api, fetcher, config, shutdown, auditor)
     }
     catch (error) {
       if (shutdown.aborted) {

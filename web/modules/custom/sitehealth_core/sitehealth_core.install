@@ -235,7 +235,12 @@ function sitehealth_core_schema(): array {
     'fields' => [
       'id' => _sitehealth_core_column('serial', 'The job ID.'),
       'scan_run_id' => _sitehealth_core_column('int', 'The sitehealth_scan_run ID.'),
-      'type' => _sitehealth_core_column('varchar', 'The job type, currently crawl.', ['length' => 16]),
+      'page_id' => _sitehealth_core_column(
+        'int',
+        'The sitehealth_page ID of an audit job; 0 for crawl jobs.',
+        ['default' => 0],
+      ),
+      'type' => _sitehealth_core_column('varchar', 'The job type, crawl or audit.', ['length' => 16]),
       'status' => _sitehealth_core_column(
         'varchar',
         'queued, leased, done or failed.',
@@ -266,10 +271,10 @@ function sitehealth_core_schema(): array {
     ],
     'primary key' => ['id'],
     'indexes' => [
-      // Expired lease release scans by status and expiry; a run's jobs are
-      // deleted with the run.
+      // Expired lease release scans by status and expiry; the jobs of a run
+      // are checked for completion and deleted with the run.
       'status_lease_expires' => ['status', 'lease_expires'],
-      'scan_run_id' => ['scan_run_id'],
+      'scan_run_status' => ['scan_run_id', 'status'],
     ],
   ];
 
@@ -404,4 +409,44 @@ function sitehealth_core_update_11002(): void {
     ],
   ];
   \Drupal::database()->schema()->createTable('sitehealth_job', $schema);
+}
+
+/**
+ * Adds the audit page to jobs and indexes a run's jobs by status.
+ */
+function sitehealth_core_update_11003(): void {
+  // A copy of the current definition: later schema changes must not alter an
+  // update that existing sites have already run.
+  $page_id = [
+    'type' => 'int',
+    'unsigned' => TRUE,
+    'not null' => TRUE,
+    'default' => 0,
+    'description' => 'The sitehealth_page ID of an audit job; 0 for crawl jobs.',
+  ];
+  $scan_run_id = [
+    'type' => 'int',
+    'unsigned' => TRUE,
+    'not null' => TRUE,
+    'description' => 'The sitehealth_scan_run ID.',
+  ];
+  $status = [
+    'type' => 'varchar',
+    'length' => 16,
+    'not null' => TRUE,
+    'description' => 'queued, leased, done or failed.',
+  ];
+  $schema = \Drupal::database()->schema();
+  if (!$schema->fieldExists('sitehealth_job', 'page_id')) {
+    $schema->addField('sitehealth_job', 'page_id', $page_id);
+  }
+  if ($schema->indexExists('sitehealth_job', 'scan_run_id')) {
+    $schema->dropIndex('sitehealth_job', 'scan_run_id');
+  }
+  if (!$schema->indexExists('sitehealth_job', 'scan_run_status')) {
+    // MySQL needs the field definitions to normalize a prefixed index.
+    $schema->addIndex('sitehealth_job', 'scan_run_status', ['scan_run_id', 'status'], [
+      'fields' => ['scan_run_id' => $scan_run_id, 'status' => $status],
+    ]);
+  }
 }

@@ -60,11 +60,11 @@ final class CrawlResultStore {
    */
   public function store(int $job_id, string $token, \stdClass $data): void {
     $statement = $this->database->select('sitehealth_job', 'j')
-      ->fields('j', ['id', 'scan_run_id'])
+      ->fields('j', ['id', 'scan_run_id', 'type'])
       ->condition('id', $job_id)
       ->execute();
     $job = $statement?->fetchAssoc();
-    if (!is_array($job)) {
+    if (!is_array($job) || ($job['type'] ?? NULL) !== 'crawl') {
       throw new LeaseLostException();
     }
     $run = $this->entityTypeManager->getStorage('sitehealth_scan_run')->loadUnchanged(self::asInt($job['scan_run_id']));
@@ -101,6 +101,7 @@ final class CrawlResultStore {
         ->condition('id', $job_id)
         ->condition('lease_token', $token)
         ->condition('status', 'leased')
+        ->condition('type', 'crawl')
         ->execute();
       if ($updated !== 1) {
         throw new LeaseLostException();
@@ -124,11 +125,10 @@ final class CrawlResultStore {
       foreach (array_chunk($links, self::CHUNK_SIZE) as $chunk) {
         $this->storeLinks($project_id, (int) $run->id(), $chunk, $now);
       }
+      $this->queueAuditJobs($project_id, (int) $run->id(), $now);
 
-      $run->set('status', 'completed')
-        ->set('finished', $now)
-        ->set('pages_total', count($pages))
-        ->save();
+      // The audits complete the run; a crawl alone leaves it running.
+      $run->set('pages_total', count($pages))->save();
       unset($transaction);
     }
     catch (\Throwable $exception) {
@@ -244,6 +244,25 @@ final class CrawlResultStore {
     if ($count > 0) {
       $insert->execute();
     }
+  }
+
+  /**
+   * Queues one audit job per active page, in a single INSERT … SELECT.
+   */
+  private function queueAuditJobs(int $project_id, int $run_id, int $now): void {
+    $select = $this->database->select('sitehealth_page', 'p');
+    $select->addField('p', 'id', 'page_id');
+    $select->addExpression(':run_id', 'scan_run_id', [':run_id' => $run_id]);
+    $select->addExpression("'audit'", 'type');
+    $select->addExpression("'queued'", 'status');
+    $select->addExpression(':now', 'created', [':now' => $now]);
+    $select->addExpression(':now', 'changed', [':now' => $now]);
+    $select->condition('p.project_id', $project_id)
+      ->condition('p.active', 1);
+    $this->database->insert('sitehealth_job')
+      ->fields(['page_id', 'scan_run_id', 'type', 'status', 'created', 'changed'])
+      ->from($select)
+      ->execute();
   }
 
   /**

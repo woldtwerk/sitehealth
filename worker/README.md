@@ -74,3 +74,61 @@ Limits: 20 seconds per request; 5 MB of HTML (truncated), 10 MB per sitemap and
 500 kB of robots.txt after decompression; 50 sitemap files and 50,000 sitemap
 URLs; the project's page limit; 10,000 link status targets; 20,000 broken
 links; at most two requests in flight per host with 500 ms between starts.
+
+## Audits
+
+Besides the `project`, an `audit` job has a `page` (`url` and optional `desktop`).
+The worker first asks `SiteFetcher` for the page without following redirects:
+anything but a 2xx HTML answer fails the job, so excluded and robots-disallowed
+redirect targets are never requested. Then one fresh headless Chromium runs the
+job: Lighthouse audits mobile (and desktop when requested) with the performance,
+accessibility, best-practices and SEO categories, and axe scans the same page in
+a separate mobile context with service workers blocked. A Lighthouse
+`runtimeError`, an axe redirect to another host or any other error fails the
+job; a failure is retried by Drupal like a crawl failure. The whole job is
+capped at 180 seconds.
+
+Scores are multiplied by 100 and rounded to two decimals; missing categories
+become `null`. Reports are gzipped JSON (mobile: Lighthouse and axe; desktop:
+Lighthouse only), base64-encoded, and omitted when the encoding exceeds 5 MiB.
+Screenshot audits are skipped. Axe issues come from violations only, one per
+rule and selector (frame and shadow-root targets are joined with ` >> `);
+`incomplete` rules are counted but do not produce issues. Summary text is
+truncated to 2,000 characters and at most 5,000 issues are posted.
+
+## Browser proxy
+
+Every browser request, including loopback, goes through a filtering HTTP proxy
+on `127.0.0.1` (`--proxy-bypass-list=<-loopback>`), for the main contexts and
+for tabs opened by Lighthouse. Absolute requests, CONNECT tunnels and WebSocket
+upgrades use the same address check as `SiteFetcher`: DNS is resolved with
+`makeLookup()`, IP literals go through `isBlockedAddress()`, the allow list is
+`WORKER_ALLOW_PRIVATE_HOSTS`, and the address that was checked is the one the
+proxy connects to. Other schemes, user info and proxy headers are rejected or
+stripped. QUIC, DNS prefetch and background networking are off, WebRTC cannot
+use non-proxied UDP, and Chromium gets a minimal `env` without `SITEHEALTH_*`
+variables. Lighthouse attaches to a remote debugging port bound to
+`127.0.0.1`. The browser is closed in `finally` and when the job is aborted.
+The browser tests include positive controls: a plain Chromium (and, for WebRTC,
+one with the proxy but without the policy flag) must reach the blocked test
+servers before the hardened browser is checked.
+
+Production should enable the Chromium sandbox and restrict container egress to
+the Drupal API and the sites being audited. The allow list is for local
+development only.
+
+## Tests
+
+Unit tests run without a browser in the web container:
+
+```sh
+ddev exec pnpm --filter sitehealth-worker test
+ddev exec pnpm --filter sitehealth-worker typecheck
+```
+
+Chromium exists only in the worker container and its mounts are read-only, so
+the browser tests run there (no pnpm, no cache):
+
+```sh
+ddev exec -s worker sh -c 'cd /worker && node node_modules/vitest/vitest.mjs run --configLoader runner --no-cache test/browser'
+```

@@ -9,7 +9,9 @@ use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\sitehealth_core\Entity\Project;
+use Drupal\sitehealth_core\Entity\ScanRun;
 use Drupal\sitehealth_core\Favicon\FaviconStore;
+use Drupal\sitehealth_core\Scan\ReportStore;
 
 /**
  * Removes what hangs off a project or a scan run when it is deleted.
@@ -28,6 +30,7 @@ final class CleanupHooks {
     private readonly Connection $database,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly FaviconStore $faviconStore,
+    private readonly ReportStore $reportStore,
   ) {}
 
   /**
@@ -70,17 +73,22 @@ final class CleanupHooks {
         ->condition('project_id', $project_id)
         ->execute();
     }
+    $this->reportStore->deleteProject($project_id);
   }
 
   /**
-   * Deletes the jobs, page results and links of a scan run.
+   * Deletes the jobs, page results, links and reports of a scan run.
    */
   #[Hook('sitehealth_scan_run_delete')]
   public function scanRunDelete(EntityInterface $scan_run): void {
+    $run_id = (int) $scan_run->id();
     foreach (['sitehealth_job', 'sitehealth_page_result', 'sitehealth_link'] as $table) {
       $this->database->delete($table)
-        ->condition('scan_run_id', (int) $scan_run->id())
+        ->condition('scan_run_id', $run_id)
         ->execute();
+    }
+    if ($scan_run instanceof ScanRun) {
+      $this->reportStore->deleteRun((int) $scan_run->get('project')->getString(), $run_id);
     }
   }
 

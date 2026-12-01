@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\Group;
 final class ScanRepositoryTest extends SitehealthKernelTestBase {
 
   /**
-   * The newest run, and the newest completed one.
+   * The newest run, and the newest one with crawled pages.
    */
   public function testLatestRuns(): void {
     $project = $this->createProject();
@@ -24,20 +24,22 @@ final class ScanRepositoryTest extends SitehealthKernelTestBase {
 
     // No run yet.
     $this->assertNull($repository->latestRun($project));
-    $this->assertNull($repository->latestCompletedRun($project));
+    $this->assertNull($repository->latestCrawledRun($project));
 
-    $completed = $this->createRun($project, 'completed', 100);
+    $crawled = $this->createRun($project, 'completed', 100, 3);
     $queued = $this->createRun($project, 'queued', 200);
     $failed = $this->createRun($project, 'failed', 300);
 
+    // A failed crawl (no pages) and a running run without a crawl leave 0, so
+    // the last run with pages wins whatever its status.
     $this->assertSame((int) $failed->id(), (int) $repository->latestRun($project)?->id());
-    $this->assertSame((int) $completed->id(), (int) $repository->latestCompletedRun($project)?->id());
+    $this->assertSame((int) $crawled->id(), (int) $repository->latestCrawledRun($project)?->id());
 
-    // A later completed run wins even while a newer run is active; equal
-    // timestamps are broken by the higher ID.
-    $newer_completed = $this->createRun($project, 'completed', 300);
-    $this->assertSame((int) $newer_completed->id(), (int) $repository->latestCompletedRun($project)?->id());
-    $this->assertSame((int) $newer_completed->id(), (int) $repository->latestRun($project)?->id());
+    // A later crawled run wins even while a newer run is active, whether it
+    // completed or failed after the audits; equal timestamps use the higher ID.
+    $newer = $this->createRun($project, 'failed', 300, 2);
+    $this->assertSame((int) $newer->id(), (int) $repository->latestCrawledRun($project)?->id());
+    $this->assertSame((int) $newer->id(), (int) $repository->latestRun($project)?->id());
 
     // Runs of another project are not mixed in.
     $other = $repository->latestRun($this->createProject('Other'));
@@ -51,8 +53,8 @@ final class ScanRepositoryTest extends SitehealthKernelTestBase {
     $project = $this->createProject();
     $project_id = (int) $project->id();
     $repository = $this->container->get(ScanRepository::class);
-    $older = $this->createRun($project, 'completed', 100);
-    $newer = $this->createRun($project, 'completed', 200);
+    $older = $this->createRun($project, 'completed', 100, 1);
+    $newer = $this->createRun($project, 'running', 200, 1);
     $page_id = $this->page($project_id, '/start');
 
     $this->insertLink($older, $page_id, 'https://www.example.com/old', 404);
@@ -96,7 +98,7 @@ final class ScanRepositoryTest extends SitehealthKernelTestBase {
    */
   public function testPaging(): void {
     $project = $this->createProject();
-    $run = $this->createRun($project, 'completed', 100);
+    $run = $this->createRun($project, 'completed', 100, 1);
     $page_id = $this->page((int) $project->id());
     for ($i = 0; $i < 55; $i++) {
       $this->insertLink($run, $page_id, 'https://www.example.com/broken-' . $i, 404);
@@ -117,11 +119,12 @@ final class ScanRepositoryTest extends SitehealthKernelTestBase {
   /**
    * Creates a run with an explicit timestamp for deterministic ordering.
    */
-  private function createRun(Project $project, string $status, int $created): ScanRun {
+  private function createRun(Project $project, string $status, int $created, int $pages = 0): ScanRun {
     $run = ScanRun::create([
       'project' => $project->id(),
       'status' => $status,
       'created' => $created,
+      'pages_total' => $pages,
     ]);
     $run->save();
     return $run;

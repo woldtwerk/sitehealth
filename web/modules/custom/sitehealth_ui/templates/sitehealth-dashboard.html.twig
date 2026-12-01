@@ -6,10 +6,10 @@
  * Available variables:
  * - header: The page header component (breadcrumb and <h1>).
  * - no_scan: Whether the project has no run at all.
- * - latest: The newest run's status, trigger, triggerer, dates, page count and
- *   error, or NULL.
- * - completed: The newest completed run's date, broken link count and the URL
- *   of the links page, or NULL.
+ * - latest: The newest run's status, trigger, triggerer, dates, page count,
+ *   error and, when they exist, its aggregates, or NULL.
+ * - crawled: The newest crawled run's date, broken link count and the URL of
+ *   the links page, or NULL.
  * - active: Whether the newest run is queued or running.
  * - refresh_url: The dashboard URL of the refresh-status link.
  * - start_form: The rendered StartScanForm, or NULL.
@@ -61,15 +61,55 @@
         <dd class="tabular-nums">{{ latest.pages_total }}</dd>
       </div>
     </dl>
+    {% if latest.aggregates %}
+      <dl class="mt-3 grid gap-x-8 gap-y-2 border-t pt-3 sm:grid-cols-2">
+        <div>
+          <dt class="text-muted-foreground">{{ labels.scores.performance }}</dt>
+          <dd class="font-medium tabular-nums">{{ latest.score_performance }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.scores.accessibility }}</dt>
+          <dd class="font-medium tabular-nums">{{ latest.score_accessibility }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.scores.best_practices }}</dt>
+          <dd class="font-medium tabular-nums">{{ latest.score_best_practices }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.scores.seo }}</dt>
+          <dd class="font-medium tabular-nums">{{ latest.score_seo }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.pages_ok }}</dt>
+          <dd class="tabular-nums">{{ latest.pages_ok }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.pages_failed }}</dt>
+          <dd class="tabular-nums">{{ latest.pages_failed }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.issues_open }}</dt>
+          <dd class="tabular-nums">{{ latest.issues_open }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.issues_new }}</dt>
+          <dd class="tabular-nums">{{ latest.issues_new }}</dd>
+        </div>
+        <div>
+          <dt class="text-muted-foreground">{{ labels.issues_fixed }}</dt>
+          <dd class="tabular-nums">{{ latest.issues_fixed }}</dd>
+        </div>
+      </dl>
+    {% endif %}
     {% if latest.error %}
       <p class="mt-3 text-destructive">{{ latest.error }}</p>
     {% endif %}
   </section>
 {% endif %}
-{% if completed %}
+{% if crawled %}
   <p class="mt-4 text-sm">
-    <a href="{{ completed.url }}" class="font-medium underline-offset-4 hover:underline focus-visible:underline">{{ labels.broken_links }}: {{ completed.broken_links }}</a>
-    <span class="text-muted-foreground"> — {{ labels.last_completed }} {{ completed.date }}</span>
+    <a href="{{ crawled.url }}" class="font-medium underline-offset-4 hover:underline focus-visible:underline">{{ labels.broken_links }}: {{ crawled.broken_links }}</a>
+    <span class="text-muted-foreground"> — {{ labels.last_crawled }} {{ crawled.date }}</span>
   </p>
 {% endif %}
 {% if active %}

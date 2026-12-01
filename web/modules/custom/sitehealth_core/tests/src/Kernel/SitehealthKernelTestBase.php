@@ -88,7 +88,7 @@ abstract class SitehealthKernelTestBase extends KernelTestBase {
   }
 
   /**
-   * Creates a crawl job of a scan run.
+   * Creates a job of a scan run.
    *
    * @return int
    *   The job ID.
@@ -99,10 +99,13 @@ abstract class SitehealthKernelTestBase extends KernelTestBase {
     int $attempts = 0,
     string $token = '',
     int $expires = 0,
+    string $type = 'crawl',
+    int $page_id = 0,
   ): int {
     return (int) $this->container->get('database')->insert('sitehealth_job')->fields([
       'scan_run_id' => $scan_run_id,
-      'type' => 'crawl',
+      'page_id' => $page_id,
+      'type' => $type,
       'status' => $status,
       'attempts' => $attempts,
       'lease_token' => $token,

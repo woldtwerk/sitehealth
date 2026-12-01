@@ -46,6 +46,7 @@ final class JobQueue {
     private readonly Connection $database,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly TimeInterface $time,
+    private readonly RunCompletion $runCompletion,
   ) {}
 
   /**
@@ -66,12 +67,24 @@ final class JobQueue {
       $now = $this->time->getRequestTime();
       $transaction = $this->database->startTransaction();
       try {
-        $statement = $this->database->select('sitehealth_job', 'j')
-          ->fields('j', ['id', 'scan_run_id', 'type'])
+        $query = $this->database->select('sitehealth_job', 'j')
+          ->fields('j', ['id', 'scan_run_id', 'type', 'page_id'])
           ->condition('status', 'queued')
+          // Queued jobs always have an expiry of 0; this lets the
+          // status_lease_expires index give the id order without a sort.
+          ->condition('lease_expires', 0)
           ->orderBy('id')
-          ->range(0, 1)
-          ->execute();
+          ->range(0, 1);
+        $busy = $this->busyAuditRuns();
+        if ($busy !== []) {
+          // Crawl jobs are unaffected; at most two audits of one run may be
+          // leased at a time. A small overshoot under concurrent claims is
+          // acceptable.
+          $query->condition($this->database->condition('OR')
+            ->condition('type', 'crawl')
+            ->condition('scan_run_id', $busy, 'NOT IN'));
+        }
+        $statement = $query->execute();
         $job = $statement?->fetchAssoc();
         if (!is_array($job)) {
           unset($transaction);
@@ -105,13 +118,33 @@ final class JobQueue {
           unset($transaction);
           continue;
         }
+        $type = is_string($job['type'] ?? NULL) ? $job['type'] : '';
+        $page_url = NULL;
+        if ($type === 'audit') {
+          $statement = $this->database->select('sitehealth_page', 'p')
+            ->fields('p', ['url'])
+            ->condition('id', self::asInt($job['page_id'] ?? 0))
+            ->condition('project_id', (int) $project->id())
+            ->execute();
+          $page_url = $statement?->fetchField();
+          if (!is_string($page_url) || $page_url === '') {
+            // No page, so no worker could ever complete this job. Its row lock
+            // is released before the run is checked for completion.
+            $this->database->delete('sitehealth_job')
+              ->condition('id', self::asInt($job['id']))
+              ->execute();
+            unset($transaction);
+            $this->completeAfterOrphan(self::asInt($job['scan_run_id']), $now);
+            continue;
+          }
+        }
         if ($run->get('status')->getString() === 'queued') {
           $run->set('status', 'running')->set('started', $now)->save();
         }
 
         $result = [
           'id' => self::asInt($job['id']),
-          'type' => is_string($job['type']) ? $job['type'] : '',
+          'type' => $type,
           'leaseToken' => $token,
           'leaseSeconds' => self::LEASE_SECONDS,
           'project' => [
@@ -121,15 +154,35 @@ final class JobQueue {
             'excludePatterns' => $this->patterns($project->get('exclude_patterns')->getString()),
           ],
         ];
+        if ($type === 'audit') {
+          $result['page'] = [
+            'url' => $page_url,
+            'desktop' => (bool) $project->get('audit_desktop')->getString(),
+          ];
+        }
         unset($transaction);
         return $result;
       }
       catch (\Throwable $exception) {
-        $transaction->rollBack();
+        if (isset($transaction)) {
+          $transaction->rollBack();
+        }
         throw $exception;
       }
     }
     return NULL;
+  }
+
+  /**
+   * The type of a job, or NULL when there is no such job.
+   */
+  public function type(int $job_id): ?string {
+    $type = $this->database->select('sitehealth_job', 'j')
+      ->fields('j', ['type'])
+      ->condition('id', $job_id)
+      ->execute()
+      ?->fetchField();
+    return is_string($type) ? $type : NULL;
   }
 
   /**
@@ -154,7 +207,7 @@ final class JobQueue {
    */
   public function reportFailure(int $job_id, string $token, string $error): bool {
     $statement = $this->database->select('sitehealth_job', 'j')
-      ->fields('j', ['id', 'scan_run_id', 'attempts', 'lease_token'])
+      ->fields('j', ['id', 'scan_run_id', 'attempts', 'lease_token', 'type', 'page_id'])
       ->condition('id', $job_id)
       ->condition('lease_token', $token)
       ->condition('status', 'leased')
@@ -172,7 +225,7 @@ final class JobQueue {
    */
   private function releaseExpiredLeases(): void {
     $statement = $this->database->select('sitehealth_job', 'j')
-      ->fields('j', ['id', 'scan_run_id', 'attempts', 'lease_token'])
+      ->fields('j', ['id', 'scan_run_id', 'attempts', 'lease_token', 'type', 'page_id'])
       ->condition('status', 'leased')
       ->condition('lease_expires', $this->time->getRequestTime(), '<')
       ->range(0, self::RELEASE_LIMIT)
@@ -193,7 +246,8 @@ final class JobQueue {
    * is part of the same transaction as failing the job.
    *
    * @param array<mixed> $job
-   *   The id, scan_run_id, attempts and lease_token of a leased job.
+   *   The id, scan_run_id, attempts, lease_token, type and page_id of a
+   *   leased job.
    * @param bool $expired
    *   Whether the lease was selected because it ran out.
    */
@@ -220,7 +274,14 @@ final class JobQueue {
       }
       $updated = $update->execute();
       if ($updated === 1 && $fields['status'] === 'failed') {
-        $this->failRun(self::asInt($job['scan_run_id']), $error, $now);
+        $run_id = self::asInt($job['scan_run_id']);
+        if (($job['type'] ?? NULL) === 'audit') {
+          // An audit that fails for good is one failed page, not a failed run.
+          $this->failAuditPage($run_id, self::asInt($job['page_id'] ?? 0), $error, $now);
+        }
+        else {
+          $this->failRun($run_id, $error, $now);
+        }
       }
       unset($transaction);
     }
@@ -241,6 +302,73 @@ final class JobQueue {
         ->set('finished', $now)
         ->save();
     }
+  }
+
+  /**
+   * The runs that already have the maximum number of leased audit jobs.
+   *
+   * @return list<int>
+   *   The run IDs.
+   */
+  private function busyAuditRuns(): array {
+    $query = $this->database->select('sitehealth_job', 'j')
+      ->fields('j', ['scan_run_id'])
+      ->condition('type', 'audit')
+      ->condition('status', 'leased')
+      ->groupBy('j.scan_run_id');
+    $query->having('COUNT(*) >= 2');
+    $ids = [];
+    foreach ($query->execute()?->fetchCol() ?? [] as $id) {
+      $ids[] = self::asInt($id);
+    }
+    return $ids;
+  }
+
+  /**
+   * Completes a run after an orphaned audit job was deleted.
+   */
+  private function completeAfterOrphan(int $run_id, int $now): void {
+    if ($run_id === 0) {
+      return;
+    }
+    $transaction = $this->database->startTransaction();
+    try {
+      $this->runCompletion->lock($run_id);
+      $this->runCompletion->completeIfDone($run_id, $now);
+      unset($transaction);
+    }
+    catch (\Throwable $exception) {
+      $transaction->rollBack();
+      throw $exception;
+    }
+  }
+
+  /**
+   * Records a failed page for an audit job that failed for good.
+   */
+  private function failAuditPage(int $run_id, int $page_id, string $error, int $now): void {
+    if ($run_id === 0 || $page_id === 0) {
+      return;
+    }
+    $this->runCompletion->lock($run_id);
+    $run = $this->storage()->loadUnchanged($run_id);
+    if (!$run instanceof ScanRun || $run->get('status')->getString() !== 'running') {
+      return;
+    }
+    $this->database->insert('sitehealth_page_result')
+      ->fields([
+        'page_id', 'scan_run_id', 'status', 'error_reason', 'form_factor', 'created',
+      ])
+      ->values([
+        'page_id' => $page_id,
+        'scan_run_id' => $run_id,
+        'status' => 'failed',
+        'error_reason' => mb_substr($error, 0, 255),
+        'form_factor' => 'mobile',
+        'created' => $now,
+      ])
+      ->execute();
+    $this->runCompletion->completeIfDone($run_id, $now);
   }
 
   /**

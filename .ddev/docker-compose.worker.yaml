@@ -5,6 +5,8 @@ services:
     hostname: ${DDEV_SITENAME}-worker
     user: pwuser
     working_dir: /worker
+    init: true
+    shm_size: 1gb
     command: node src/main.ts
     environment:
       - SITEHEALTH_API_URL=http://web

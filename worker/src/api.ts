@@ -1,4 +1,4 @@
-import type { CrawlResult, Job } from './types.ts'
+import type { AuditResult, CrawlResult, Job } from './types.ts'
 import { sleep } from './sleep.ts'
 
 export type ResultOutcome = 'stored' | 'lost' | 'rejected'
@@ -134,7 +134,7 @@ export class WorkerApi implements ApiClient {
   }
 }
 
-export function completedBody(leaseToken: string, result: CrawlResult): Record<string, unknown> {
+export function completedBody(leaseToken: string, result: CrawlResult | AuditResult): Record<string, unknown> {
   return { leaseToken, status: 'completed', ...result }
 }
 

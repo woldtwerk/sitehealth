@@ -9,6 +9,7 @@ use Drupal\Core\Cache\CacheableResponse;
 use Drupal\Core\Cache\CacheableResponseInterface;
 use Drupal\Core\Controller\ControllerBase;
 use Drupal\Core\DependencyInjection\AutowireTrait;
+use Drupal\sitehealth_core\Scan\AuditResultStore;
 use Drupal\sitehealth_core\Scan\CrawlResultStore;
 use Drupal\sitehealth_core\Scan\InvalidResultException;
 use Drupal\sitehealth_core\Scan\JobQueue;
@@ -34,7 +35,8 @@ final class WorkerController extends ControllerBase {
 
   public function __construct(
     private readonly JobQueue $jobQueue,
-    private readonly CrawlResultStore $resultStore,
+    private readonly CrawlResultStore $crawlResultStore,
+    private readonly AuditResultStore $auditResultStore,
   ) {}
 
   /**
@@ -67,7 +69,7 @@ final class WorkerController extends ControllerBase {
   }
 
   /**
-   * Stores a completed crawl, or requeues/fails a reported failure.
+   * Stores a completed result, or requeues/fails a reported failure.
    */
   public function result(Request $request, int $job): Response {
     $data = $this->payload($request);
@@ -78,8 +80,17 @@ final class WorkerController extends ControllerBase {
     if (!is_string($token) || $token === '') {
       return $this->status(Response::HTTP_BAD_REQUEST);
     }
+    // A missing job, or an unknown type, cannot become a result.
+    $store = match ($this->jobQueue->type($job)) {
+      'crawl' => $this->crawlResultStore,
+      'audit' => $this->auditResultStore,
+      default => NULL,
+    };
+    if ($store === NULL) {
+      return $this->status(Response::HTTP_CONFLICT);
+    }
     try {
-      $this->resultStore->store($job, $token, $data);
+      $store->store($job, $token, $data);
     }
     catch (LeaseLostException) {
       return $this->status(Response::HTTP_CONFLICT);

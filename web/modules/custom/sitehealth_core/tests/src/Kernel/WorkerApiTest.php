@@ -210,13 +210,26 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
 
     $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
     $this->assertNotNull($fresh);
-    $this->assertSame('completed', $fresh->get('status')->getString());
+    // A crawl alone leaves the run running: the audits complete it.
+    $this->assertSame('running', $fresh->get('status')->getString());
     $this->assertSame(3, (int) $fresh->get('pages_total')->getString());
     $this->assertSame(0, (int) $fresh->get('pages_ok')->getString());
     $this->assertSame('', $fresh->get('score_performance')->getString());
-    $this->assertGreaterThan(0, (int) $fresh->get('finished')->getString());
+    $this->assertSame(0, (int) $fresh->get('finished')->getString());
 
-    $job_row = $db->select('sitehealth_job', 'j')->fields('j')->execute()->fetchAssoc();
+    $jobs = $db->select('sitehealth_job', 'j')->fields('j', ['type', 'status', 'page_id'])
+      ->execute()->fetchAll(\PDO::FETCH_ASSOC);
+    $this->assertCount(4, $jobs);
+    $this->assertSame(['crawl'], array_column(array_filter($jobs, static fn(array $j): bool => $j['type'] === 'crawl'), 'type'));
+    $audits = array_filter($jobs, static fn(array $j): bool => $j['type'] === 'audit');
+    $this->assertCount(3, $audits);
+    foreach ($audits as $audit) {
+      $this->assertSame('queued', $audit['status']);
+      $this->assertGreaterThan(0, (int) $audit['page_id']);
+    }
+
+    $job_row = $db->select('sitehealth_job', 'j')->fields('j')
+      ->condition('type', 'crawl')->execute()->fetchAssoc();
     $this->assertIsArray($job_row);
     $this->assertSame('done', $job_row['status']);
     $this->assertSame('', $job_row['lease_token']);
@@ -243,7 +256,9 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
       $this->assertSame((int) $run->id(), (int) $row['scan_run_id']);
     }
 
-    // A later scan re-activates a page that had gone inactive.
+    // A later scan re-activates a page that had gone inactive. The first run
+    // still has open audit jobs, so cancel it before starting another.
+    $this->manager()->cancel($fresh);
     $second = $this->manager()->start($project);
     $job = $this->claim();
     $this->assertSame(204, $this->api('/api/worker/jobs/' . $job['id'] . '/result', [
@@ -259,7 +274,7 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
       ->condition('url_hash', hash('sha256', $pages[1]))->execute()->fetchField());
     $second_run = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($second->id());
     $this->assertNotNull($second_run);
-    $this->assertSame('completed', $second_run->get('status')->getString());
+    $this->assertSame('running', $second_run->get('status')->getString());
     $this->assertSame(2, $this->countRows('sitehealth_link'));
   }
 
@@ -391,6 +406,11 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
     $this->assertSame(204, $this->api($path, $body)->getStatusCode());
     $this->assertSame(409, $this->api($path, $body)->getStatusCode());
 
+    // The first run stays active, so it has to be cancelled before the next
+    // one can start.
+    $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
+    $this->assertInstanceOf(ScanRun::class, $fresh);
+    $this->manager()->cancel($fresh);
     $second = $this->manager()->start($project);
     $job = $this->claim();
     $body = ['leaseToken' => $job['token'], 'status' => 'completed', 'pages' => ['https://www.example.com/']];
