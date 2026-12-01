@@ -75,6 +75,52 @@ final class DashboardAndLinksTest extends BrowserTestBase {
   }
 
   /**
+   * A dashboard refreshed through htmx keeps a clean start form action.
+   */
+  public function testStartFormActionIsClean(): void {
+    $this->drupalLogin($this->member);
+    $this->actLikeHtmx();
+    $this->drupalGet('/projects/' . $this->project->id() . '/dashboard', [
+      'query' => [
+        '_wrapper_format' => 'drupal_htmx',
+        'ajax_page_state' => ['libraries' => 'abc'],
+      ],
+    ]);
+    $form = (new Crawler($this->getSession()->getPage()->getContent()))->filter('form[hx-post]');
+    $this->assertCount(1, $form);
+    foreach (['hx-post', 'action'] as $attribute) {
+      $url = $form->attr($attribute);
+      $this->assertIsString($url);
+      $this->assertStringNotContainsString('_wrapper_format', $url);
+      $this->assertStringNotContainsString('ajax_page_state', $url);
+      $this->assertStringEndsWith('/projects/' . $this->project->id() . '/dashboard', $url);
+    }
+
+    // The shell may boost; no ancestor below it passes request attributes on.
+    $page = new Crawler($this->getSession()->getPage()->getContent());
+    $this->assertNoInheritedRequestAttributes($page->filter('form[hx-post]')->getNode(0));
+    $links = $page->filter('main#main a');
+    if ($links->count() > 0) {
+      $this->assertNoInheritedRequestAttributes($links->getNode(0));
+    }
+  }
+
+  /**
+   * Asserts that no ancestor carries htmx's request attributes.
+   */
+  private function assertNoInheritedRequestAttributes(?\DOMNode $node): void {
+    $this->assertNotNull($node);
+    for ($ancestor = $node->parentNode; $ancestor instanceof \DOMElement; $ancestor = $ancestor->parentNode) {
+      if ($ancestor->getAttribute('id') === 'app-shell') {
+        continue;
+      }
+      foreach (['hx-target', 'hx-select', 'hx-swap', 'hx-sync'] as $attribute) {
+        $this->assertFalse($ancestor->hasAttribute($attribute), $ancestor->nodeName . ' ' . $attribute);
+      }
+    }
+  }
+
+  /**
    * Posts the dashboard's start form the way htmx does.
    */
   private function submitStartForm(): Response {

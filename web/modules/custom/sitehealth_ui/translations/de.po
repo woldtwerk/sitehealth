@@ -111,6 +111,18 @@ msgstr "Gefundene defekte Links"
 msgid "A scan is currently active. This page does not update by itself."
 msgstr "Gerade ist ein Scan aktiv. Diese Seite aktualisiert sich nicht von selbst."
 
+msgid "A scan is currently active."
+msgstr "Gerade ist ein Scan aktiv."
+
+msgid "Audited pages: @done of @total"
+msgstr "Geprüfte Seiten: @done von @total"
+
+msgid "Live updates disconnected."
+msgstr "Live-Updates getrennt."
+
+msgid "Reload status"
+msgstr "Status neu laden"
+
 msgid "Refresh status"
 msgstr "Status aktualisieren"
 

@@ -52,6 +52,21 @@ final class ScanRepository {
   }
 
   /**
+   * Counts the open jobs of a scan run.
+   *
+   * One COUNT on the `scan_run_status` index. Queued and leased jobs are open.
+   */
+  public function countOpenJobs(ScanRun $run): int {
+    $count = $this->database->select('sitehealth_job', 'j')
+      ->condition('scan_run_id', $run->id())
+      ->condition('status', ['queued', 'leased'], 'IN')
+      ->countQuery()
+      ->execute()
+      ?->fetchField();
+    return is_numeric($count) ? (int) $count : 0;
+  }
+
+  /**
    * Returns one page of the broken links of a run.
    *
    * One query with a pager extender, joined to the page table for the source

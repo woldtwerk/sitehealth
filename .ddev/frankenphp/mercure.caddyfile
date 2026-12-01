@@ -7,7 +7,7 @@
 # iss = the issuer below, aud = resource_identifier, exp and
 # authorization_details. Drupal is the issuer. Keys come from the git-ignored
 # .ddev/.env. Without `anonymous`, every subscriber needs a token; Drupal issues
-# it as the mercureAuthorization cookie.
+# it as the __Secure-mercure_access_token cookie.
 mercure {
 	# Same name in the :80 and :443 site blocks = one shared hub.
 	name sitehealth

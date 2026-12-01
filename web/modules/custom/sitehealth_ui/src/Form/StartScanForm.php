@@ -8,6 +8,7 @@ use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Scan\ActiveScanException;
 use Drupal\sitehealth_core\Scan\ScanManager;
@@ -65,6 +66,9 @@ final class StartScanForm extends FormBase {
     $cache = is_array($cache) ? $cache : [];
     $cache['max-age'] = Cache::PERMANENT;
     $form['#cache'] = $cache;
+    // The default action is the request URI, which after an htmx navigation or
+    // a region refresh holds htmx's parameters.
+    $form['#action'] = Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString();
     $form['submit'] = [
       '#type' => 'submit',
       '#value' => $this->t('Start scan'),

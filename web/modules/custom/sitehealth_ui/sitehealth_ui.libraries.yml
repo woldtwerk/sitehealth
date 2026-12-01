@@ -6,3 +6,11 @@ shell:
   dependencies:
     - core/drupal.htmx
     - core/drupalSettings
+
+# Live dashboard updates through the Mercure hub. Attached by the dashboard
+# only while the hub is configured.
+live:
+  js:
+    js/live.ts: {attributes: {type: module}}
+  dependencies:
+    - core/drupal.htmx

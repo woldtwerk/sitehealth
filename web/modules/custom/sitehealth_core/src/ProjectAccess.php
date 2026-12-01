@@ -29,10 +29,15 @@ final class ProjectAccess {
    * cache context (and, via the "user.permissions" context, by the
    * permissions) and tag it with "sitehealth_project_list".
    *
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   The account.
+   * @param int|null $limit
+   *   The most IDs to return, or NULL for all of them.
+   *
    * @return list<int>
    *   The project IDs.
    */
-  public function accessibleProjectIds(AccountInterface $account): array {
+  public function accessibleProjectIds(AccountInterface $account, ?int $limit = NULL): array {
     $admin = $account->hasPermission(ProjectAccessControlHandler::ADMIN_PERMISSION);
     if (!$admin && (!$account->isAuthenticated() || !$account->hasPermission(ProjectAccessControlHandler::ACCESS_PERMISSION))) {
       return [];
@@ -45,6 +50,9 @@ final class ProjectAccess {
       ->sort('id');
     if (!$admin) {
       $query->condition('members', (int) $account->id());
+    }
+    if ($limit !== NULL) {
+      $query->range(0, $limit);
     }
     return array_values(array_map(intval(...), $query->execute()));
   }

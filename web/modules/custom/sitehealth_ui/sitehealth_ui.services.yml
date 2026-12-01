@@ -31,3 +31,13 @@ services:
     arguments: ['@router.no_access_checks', '@router.admin_context']
     tags:
       - {name: event_subscriber}
+
+  # Live scan status: the subscriber token and the cookie on the dashboard.
+  sitehealth_ui.subscriber_token:
+    class: Drupal\sitehealth_ui\Live\SubscriberToken
+  Drupal\sitehealth_ui\Live\SubscriberToken: '@sitehealth_ui.subscriber_token'
+
+  sitehealth_ui.live_cookie:
+    class: Drupal\sitehealth_ui\EventSubscriber\LiveCookieSubscriber
+    tags:
+      - {name: event_subscriber}

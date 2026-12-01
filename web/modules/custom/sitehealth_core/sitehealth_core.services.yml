@@ -23,6 +23,15 @@ services:
       $lock: '@lock'
   Drupal\sitehealth_core\Scan\JobQueue: ~
   Drupal\sitehealth_core\Scan\RunCompletion: ~
+
+  # Live status: progress and completion events of a scan run.
+  Drupal\sitehealth_core\Scan\ScanEventPublisherInterface: '@Drupal\sitehealth_core\Scan\MercurePublisher'
+  Drupal\sitehealth_core\Scan\MercurePublisher:
+    arguments:
+      $logger: '@logger.channel.sitehealth'
+  Drupal\sitehealth_core\Scan\ScanEvents:
+    arguments:
+      $logger: '@logger.channel.sitehealth'
   Drupal\sitehealth_core\Scan\ReportStore:
     arguments:
       $logger: '@logger.channel.sitehealth'

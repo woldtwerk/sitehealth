@@ -86,7 +86,43 @@ $settings['file_private_path'] = '/path/to/private/files';
 
 After a successful commit the page keeps the reports of its five newest runs; older files are deleted and their `report_uri` is cleared. Deleting a run removes its report directory, deleting a project its project directory.
 
-`ScanRepository` is the only reader of scan data for the UI: one indexed entity query for the newest run (by `created`, then `id`) or the newest run with `pages_total > 0` (any status, for broken links), one COUNT on `sitehealth_link`, and one paged query joined to `sitehealth_page` for a run's broken links with that COUNT as the pager's count query. Callers cache the result with the `sitehealth_scan_run_list` tag, which saving a run invalidates.
+`ScanRepository` is the only reader of scan data for the UI: one indexed entity query for the newest run (by `created`, then `id`) or the newest run with `pages_total > 0` (any status, for broken links), one COUNT on `sitehealth_link`, and one paged query joined to `sitehealth_page` for a run's broken links with that COUNT as the pager's count query. Callers cache the result with the `sitehealth_scan_run_list` tag, which saving a run invalidates. `countOpenJobs()` is one COUNT on the `scan_run_status` index for the queued and leased jobs of a run.
+
+## Live scan status
+
+`Scan\ScanEvents` announces the state of a run on the private Mercure topic
+`/projects/{project id}/scan`:
+
+- `scan-progress` while the run is queued or running,
+- `scan-completed` when it completed, failed or was cancelled.
+
+The payload is only `{"done":n,"total":n}`. `Hook\ScanEventHooks` publishes on
+every insert and update of a run: the queued start, the running claim, the
+crawl's page count, the completed or failed aggregates and a cancel. A finished
+run reports `pages_ok + pages_failed` as `done`; the others report 0. While
+audits are still open, `RunCompletion::completeIfDone()` publishes the progress
+itself, `pages_total - open jobs`; it does not save the run, so `ScanEvents`
+invalidates the run's cache tag before it publishes (a subscriber's refetch
+must not come from a stale cache).
+
+Publishing happens only after the outermost transaction committed: inside a
+transaction `ScanEvents` registers a post-transaction callback, which does not
+run on a rollback. `Scan\MercurePublisher` calls `mercure_publish()`, which
+exists only in the FrankenPHP SAPI; from Drush or a test it does nothing. A
+failed publish is logged and never fails the request.
+
+The publisher needs no key (the hub trusts the SAPI) and the subscriber token
+is issued by `sitehealth_ui`. Both values come from one settings entry that the
+operator adds (never commit it):
+
+```php
+$settings['sitehealth_mercure'] = [
+  'url' => getenv('DDEV_PRIMARY_URL') ?: NULL,
+  'subscriber_key' => getenv('MERCURE_SUBSCRIBER_JWT_KEY') ?: NULL,
+];
+```
+
+Without the entry the dashboard behaves as before.
 
 ## Cleanup (`Hook\CleanupHooks`)
 

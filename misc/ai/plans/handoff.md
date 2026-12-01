@@ -12,7 +12,7 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 | 2. Data model + access | done | `fd87072` |
 | 3. Worker API + crawl | done, see `misc/ai/plans/worker-api-crawl.md` | `feat: :sparkles: add the worker API and the crawl worker` |
 | 4a. Lighthouse/axe, issues, aggregation | done, see `misc/ai/plans/audit-lighthouse-axe.md` | `feat: :sparkles: audit pages with Lighthouse and axe` |
-| 4b. Mercure events | not started | – |
+| 4b. Live scan status through Mercure | done, see `misc/ai/plans/mercure-live-status.md` | `feat: :sparkles: update the dashboard live through Mercure` |
 | 5. UI | shell, navigation, admin pages, projects list/forms, favicon, project form island and toasts done; dashboard (scan start, status, scores and counts, see `misc/ai/plans/dashboard-scan.md`) and broken links done; pages, issues, history are placeholders | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
 | 6. Retention cron | not started | – |
 
@@ -37,7 +37,9 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   page (cached, tags `library_info` + `asset_pipeline:manifest`); unmount on
   `htmx:beforeCleanupElement` (`js/htmx-unmount.ts`); renders placeholders
   before stripping `import_maps`/`sdc_islands_modules` (fixes the LogicException
-  with lazy-built islands; also ported to woldtwerk, uncommitted there).
+  with lazy-built islands; also ported to woldtwerk, uncommitted there). Line
+  wrapping from `style: :art: wrap long lines in the shared modules` is not
+  ported.
 - `sitehealth_core` (name because the theme owns `sitehealth`): Project and
   ScanRun entities, custom tables `sitehealth_page`, `sitehealth_page_result`,
   `sitehealth_issue`, `sitehealth_link`; access handlers; permissions
@@ -56,14 +58,19 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 
 ### Verified
 - 2026-12-01: all PHPUnit tests under `modules/custom` pass (`run-tests.sh`
-  exits 1 on doc-comment deprecations in older test classes). Worker: 65 tests
-  and 16 browser tests, typecheck clean. Theme + `sdc_islands` vite-plus tests
-  last run 2026-11-30.
+  exits 1 on doc-comment deprecations in older test classes). Worker: 75 tests
+  and 17 browser tests, typecheck clean. Theme tests: 12 pass.
 - `pnpm run lint:js` / `lint:css` exit 0 (TS/TSX linting enabled; see
   `eslint.config.mjs`). `lint:php` and `lint:phpstan` fail on findings listed
-  under known issues; phpstan is clean on the PHP source changed in step 4a.
+  under known issues; phpstan is clean on the PHP source changed in steps 4a
+  and 4b.
 - Real scan of `https://www.ueberbit.de` (1 page, mobile + desktop): completed
-  in 37 s with scores, issues and both reports.
+  in about 40 s with scores, issues and both reports.
+- Live dashboard in headless Chromium (worker container) with real scans:
+  queued → running → progress → completed without a reload; arriving by htmx
+  navigation; leaving and returning; a refused token (one renewal) and a lasting
+  refusal (banner, "Reload status"). Not tested: expiry after the real 15
+  minutes, progress over several pages.
 - Browser (Chrome): htmx navigation without reloads, project create (with a
   validation error) / edit / switch / delete, admin pages, tabs view
   transition, menus.
@@ -92,12 +99,24 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   lazy island, commit there.
 
 ### Next work (recommended order)
-1. Spec step 4b: Mercure events (Drupal publishes; subscriber JWT cookie;
-   client `EventSource` → `htmx.trigger`). Not planned yet.
-2. Spec step 5 screens: pages, issues, history (server-rendered tables, htmx);
+1. Spec step 5 screens: pages, issues, history (server-rendered tables, htmx);
    score cards and trend chart on the dashboard; cancel button and filters.
    Until the issues screen exists, issues are only counted on the dashboard.
-3. Spec step 6: retention cron.
+2. Spec step 6: retention cron.
+
+### Live status (step 4b)
+- Needs `$settings['sitehealth_mercure']` (`url` = public base URL,
+  `subscriber_key`) in `settings.php`; added locally. Production also needs the
+  hub configured with the same key and issuer. Without the entry the dashboard
+  has a manual refresh link.
+- Events are published only from web requests: `sitehealth:scan-cancel` (drush)
+  updates no open dashboard.
+- The hub cookie is `__Secure-mercure_access_token`; a token that does not cover
+  a topic connects but receives nothing.
+- `js/live.ts` has no unit test (no DOM test runner without a new dependency).
+- Low, open: the wrapper's "active" flag is not updated by a region refresh (one
+  extra request per reconnect); a 200 response without the dashboard region would
+  show no banner.
 
 ### Worker (steps 3 and 4a)
 - Start scans on the project dashboard or with
@@ -117,14 +136,17 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   by git); each page keeps those of its 5 newest runs.
 
 ### Known issues / tech debt
-- Audit follow-ups (low): report files stay behind if deleting them fails or
-  PHP dies between write and transaction; Chromium's debugging port is picked
-  before Chromium binds it; the proxy has no upstream timeout or socket cap
-  beyond the 180 s job limit; a result Drupal rejects is retried like any
-  failure, and its reason is only in the worker log.
-- `lint:php` fails on existing findings (mostly `asset_pipeline`,
-  `sdc_islands`, `importmap_polyfill`; none in files changed in step 4a).
-- `lint:phpstan` fails (336 findings), including `mixed` type errors in
+- Audit follow-up (low): report files stay behind if deleting them fails or
+  PHP dies between write and transaction. A result Drupal rejects is retried
+  like any failure.
+- `worker/test/host-limiter.test.ts` has a timing assertion that fails now and
+  then.
+- A vitest cache in `worker/node_modules/.vitest-cache` breaks the browser tests
+  (read-only mount): delete it.
+- `lint:php` fails (47 findings): 37 long translatable strings and type
+  annotations in `asset_pipeline`, `sdc_islands` and `importmap_polyfill`, 10 in
+  `sitehealth_core` / `sitehealth_ui`.
+- `lint:phpstan` fails (378 findings), including `mixed` type errors in
   `sitehealth_core` / `sitehealth_ui` tests, new ones among them.
 - Member pages are `UNCACHEABLE` in Dynamic Page Cache (`user` context from
   membership access). Option: custom cache context for the user's accessible
@@ -148,6 +170,9 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 ## Working rules used
 - Coding is delegated to Sonnet subagents; main session orchestrates, verifies,
   commits.
+- Parallel coders share one working tree (ddev mounts only this checkout): every
+  prompt names the coder's files and forbids `git checkout`, `restore`, `reset`,
+  `stash` and `clean`.
 - Run php/drush/pnpm/node/phpunit via `ddev exec` / `ddev drush`.
 - Strings: English source, German in the module's `translations/de.po`
   (informal du), `msgfmt --check`, `ddev drush locale:update`.

@@ -14,8 +14,10 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Entity\ScanRun;
+use Drupal\sitehealth_core\Scan\ScanEvents;
 use Drupal\sitehealth_core\Scan\ScanRepository;
 use Drupal\sitehealth_ui\Form\StartScanForm;
+use Drupal\sitehealth_ui\Live\SubscriberToken;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
 use Drupal\user\UserInterface;
 
@@ -41,6 +43,8 @@ final class AppPageController extends ControllerBase {
     private readonly ScanRepository $scanRepository,
     private readonly FormBuilderInterface $formBuilderService,
     private readonly DateFormatterInterface $dateFormatter,
+    private readonly ScanEvents $scanEvents,
+    private readonly SubscriberToken $subscriberToken,
   ) {}
 
   /**
@@ -185,6 +189,22 @@ final class AppPageController extends ControllerBase {
       $start_form = $this->formBuilderService->getForm(StartScanForm::class, $project);
     }
 
+    $live_url = $this->subscriberToken->isConfigured()
+      ? '/.well-known/mercure?match=' . rawurlencode($this->scanEvents->topic((int) $project->id()))
+      : NULL;
+    $audited = NULL;
+    if ($live_url !== NULL && $active && $latest !== NULL
+      && (int) $latest->get('pages_total')->getString() > 0) {
+      // pages_ok and pages_failed are only set when the run completes, so the
+      // progress is the page count minus the jobs that are still open.
+      $total = (int) $latest->get('pages_total')->getString();
+      $done = max(0, $total - $this->scanRepository->countOpenJobs($latest));
+      $audited = (string) $this->t('Audited pages: @done of @total', [
+        '@done' => $done,
+        '@total' => $total,
+      ]);
+    }
+
     $build = [
       '#theme' => 'sitehealth_dashboard',
       '#header' => $this->header($this->t('Dashboard'), $project),
@@ -192,6 +212,9 @@ final class AppPageController extends ControllerBase {
       '#latest' => $latest_info,
       '#crawled' => $crawled_info,
       '#active' => $active,
+      '#live_url' => $live_url,
+      '#live_active' => $active,
+      '#audited' => $audited,
       '#refresh_url' => Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString(),
       '#start_form' => $active ? NULL : $start_form,
       '#labels' => [
@@ -207,10 +230,17 @@ final class AppPageController extends ControllerBase {
         'no_scan' => (string) $this->t('No scan yet.'),
         'last_crawled' => (string) $this->t('Last crawled scan'),
         'broken_links' => (string) $this->t('Broken links found'),
-        'active' => (string) $this->t('A scan is currently active. This page does not update by itself.'),
+        'active' => (string) ($live_url === NULL
+          ? $this->t('A scan is currently active. This page does not update by itself.')
+          : $this->t('A scan is currently active.')),
         'refresh' => (string) $this->t('Refresh status'),
+        'disconnected' => (string) $this->t('Live updates disconnected.'),
+        'reload' => (string) $this->t('Reload status'),
       ] + $labels,
     ];
+    if ($live_url !== NULL) {
+      $build['#attached'] = ['library' => ['sitehealth_ui/live']];
+    }
     $build['#cache'] = [
       'contexts' => $cacheability->getCacheContexts(),
       'tags' => $cacheability->getCacheTags(),

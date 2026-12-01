@@ -79,8 +79,9 @@ analytics, policy, data privacy, an overall index score.
 
 - Drupal is the only publisher, after a worker result is stored.
 - Private updates on topic `/projects/{id}/scan`. Drupal issues a short-lived
-  subscriber JWT scoped to the user's project topics as `mercureAuthorization`
-  cookie (HttpOnly, Secure, SameSite=Strict). Keys from environment variables.
+  subscriber JWT scoped to the user's project topics as the
+  `__Secure-mercure_access_token` cookie (HttpOnly, Secure, SameSite=Strict).
+  Keys from environment variables.
 - Payload: event type and counters only (e.g. `{"done":123,"total":500}`), no HTML.
 - A small `EventSource` listener translates events into `htmx.trigger()`.
   Regions reload via `hx-get` with normal access checks, e.g.

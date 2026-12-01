@@ -22,6 +22,7 @@ final class RunCompletion {
   public function __construct(
     private readonly Connection $database,
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ScanEvents $scanEvents,
   ) {}
 
   /**
@@ -51,7 +52,12 @@ final class RunCompletion {
       ->countQuery()
       ->execute()
       ?->fetchField();
-    if (is_numeric($open) && (int) $open > 0) {
+    $open = is_numeric($open) ? (int) $open : 0;
+    if ($open > 0) {
+      // The run is not saved here, so ScanEvents invalidates its cache tag
+      // before it publishes the progress.
+      $total = (int) $run->get('pages_total')->getString();
+      $this->scanEvents->changed($run, max(0, $total - $open));
       return;
     }
 
