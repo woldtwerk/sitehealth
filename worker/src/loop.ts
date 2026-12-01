@@ -10,6 +10,7 @@ import { shortError } from './urls.ts'
 
 const IDLE_MS = 5000
 const MAX_BACKOFF_MS = 60_000
+const GENERIC_REJECTION = 'Drupal did not accept the result; see the worker log.'
 
 export type Auditor = (
   page: AuditPage,
@@ -67,15 +68,15 @@ async function runJob(
       return
     }
     const outcome = await api.postResult(job.id, completedBody(job.leaseToken, result), controller.signal)
-    if (outcome !== 'stored') {
-      console.warn(`Result for job ${job.id} was ${outcome}.`)
+    if (outcome.status !== 'stored') {
+      console.warn(`Result for job ${job.id} was ${outcome.status}.`)
     }
-    if (outcome === 'rejected') {
+    if (outcome.status === 'rejected') {
       // Without this the job fails only when its lease runs out, and the run
       // records that as the reason.
       await api.postResult(
         job.id,
-        failedBody(job.leaseToken, 'Drupal did not accept the result; see the worker log.'),
+        failedBody(job.leaseToken, outcome.error ?? GENERIC_REJECTION),
         controller.signal,
       )
     }
@@ -85,8 +86,8 @@ async function runJob(
       return
     }
     const outcome = await api.postResult(job.id, failedBody(job.leaseToken, shortError(error)), controller.signal)
-    if (outcome !== 'stored') {
-      console.warn(`Failure for job ${job.id} was ${outcome}.`)
+    if (outcome.status !== 'stored') {
+      console.warn(`Failure for job ${job.id} was ${outcome.status}.`)
     }
   }
   finally {

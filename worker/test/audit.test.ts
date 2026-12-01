@@ -1,6 +1,9 @@
+import { readdir } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
 import { shapeAxe } from '../src/audit.ts'
-import { browserEnv } from '../src/browser.ts'
+import { browserEnv, launchBrowser } from '../src/browser.ts'
+import { testConfig } from './helpers.ts'
 
 describe('axe result shaping', () => {
   it('counts rules once and emits one issue per rule and selector', () => {
@@ -59,5 +62,15 @@ describe('browser environment', () => {
     expect(Object.keys(env).some(name => name.startsWith('SITEHEALTH_'))).toBe(false)
     expect(env.HOME).toBe('/tmp')
     expect(env.TMPDIR).toBe('/tmp')
+  })
+})
+
+describe('browser launch', () => {
+  it('leaves no profile directory behind when aborted before the launch', async () => {
+    const profiles = async (): Promise<string[]> =>
+      (await readdir(tmpdir())).filter(name => name.startsWith('sitehealth-browser-')).sort()
+    const before = await profiles()
+    await expect(launchBrowser(testConfig(), AbortSignal.abort())).rejects.toThrow('Audit aborted')
+    expect(await profiles()).toEqual(before)
   })
 })

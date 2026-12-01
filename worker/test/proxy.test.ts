@@ -61,6 +61,93 @@ function websocket(proxyPort: number, target: string): Promise<number> {
   })
 }
 
+interface Tunnel {
+  status: number
+  socket: net.Socket
+  closed: Promise<void>
+}
+
+function openTunnel(request: http.ClientRequest): Promise<Tunnel> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    const ready = (response: http.IncomingMessage, socket: net.Socket): void => {
+      settled = true
+      resolve({
+        status: response.statusCode ?? 0,
+        socket,
+        closed: new Promise<void>(resolveClose => socket.once('close', () => resolveClose())),
+      })
+    }
+    request.on('connect', ready)
+    request.on('upgrade', ready)
+    request.on('response', (response) => {
+      if (!settled) {
+        reject(new Error(`unexpected response ${response.statusCode}`))
+      }
+    })
+    request.on('error', reject)
+    request.end()
+  })
+}
+
+function connectTunnel(proxyPort: number, target: string): Promise<Tunnel> {
+  return openTunnel(http.request({ host: '127.0.0.1', port: proxyPort, method: 'CONNECT', path: target }))
+}
+
+function upgradeTunnel(proxyPort: number, target: string): Promise<Tunnel> {
+  return openTunnel(http.request({
+    host: '127.0.0.1',
+    port: proxyPort,
+    method: 'GET',
+    path: target,
+    headers: {
+      'connection': 'Upgrade',
+      'upgrade': 'websocket',
+      'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+      'sec-websocket-version': '13',
+    },
+  }))
+}
+
+function within<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`${label} did not happen within ${ms} ms`)), ms)
+      timer.unref()
+    }),
+  ])
+}
+
+interface HoldServer {
+  port: number
+  connections: () => number
+  close: () => Promise<void>
+}
+
+/** Accepts TCP connections and never speaks. */
+async function holdServer(): Promise<HoldServer> {
+  const sockets = new Set<net.Socket>()
+  let connections = 0
+  const server = net.createServer((socket) => {
+    connections++
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+    socket.on('error', () => {})
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  return {
+    port: (server.address() as AddressInfo).port,
+    connections: () => connections,
+    close: async () => {
+      for (const socket of sockets) {
+        socket.destroy()
+      }
+      await new Promise<void>(resolve => server.close(() => resolve()))
+    },
+  }
+}
+
 describe('filtering proxy', () => {
   it('forwards absolute HTTP requests to an allowed address', async () => {
     const site = await startFixture((_request, response) => response.end('allowed'))
@@ -160,6 +247,111 @@ describe('filtering proxy', () => {
         socket.destroy()
       }
       await new Promise<void>(resolve => server.close(() => resolve()))
+    }
+  })
+
+  it('answers 504 when an upstream stays silent', async () => {
+    const site = await startFixture((_request, _response) => {})
+    const proxy = await createProxy(testConfig(), undefined, { idleTimeoutMs: 60 })
+    try {
+      expect(await request(proxy.port, `${site.origin}/silent`)).toEqual({ status: 504, body: '' })
+    }
+    finally {
+      await proxy.close()
+      await site.close()
+    }
+  })
+
+  it('does not cut off a slow but active response', async () => {
+    const chunks = 5
+    const site = await startFixture((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/plain' })
+      let sent = 0
+      const timer = setInterval(() => {
+        if (sent === chunks) {
+          clearInterval(timer)
+          response.end()
+          return
+        }
+        response.write(`chunk-${sent};`)
+        sent++
+      }, 20)
+    })
+    const proxy = await createProxy(testConfig(), undefined, { idleTimeoutMs: 250 })
+    try {
+      expect(await request(proxy.port, `${site.origin}/slow`)).toEqual({
+        status: 200,
+        body: 'chunk-0;chunk-1;chunk-2;chunk-3;chunk-4;',
+      })
+    }
+    finally {
+      await proxy.close()
+      await site.close()
+    }
+  })
+
+  it('destroys an idle CONNECT tunnel', async () => {
+    const target = await holdServer()
+    const proxy = await createProxy(testConfig(), undefined, { idleTimeoutMs: 60 })
+    try {
+      const tunnel = await connectTunnel(proxy.port, `127.0.0.1:${target.port}`)
+      expect(tunnel.status).toBe(200)
+      await within(tunnel.closed, 2000, 'CONNECT tunnel close')
+      expect(target.connections()).toBe(1)
+    }
+    finally {
+      await proxy.close()
+      await target.close()
+    }
+  })
+
+  it('destroys an idle WebSocket tunnel', async () => {
+    const sockets = new Set<net.Socket>()
+    const server = net.createServer((socket) => {
+      sockets.add(socket)
+      socket.once('close', () => sockets.delete(socket))
+      socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n')
+    })
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as AddressInfo).port
+    const proxy = await createProxy(testConfig(), undefined, { idleTimeoutMs: 60 })
+    try {
+      const tunnel = await upgradeTunnel(proxy.port, `http://127.0.0.1:${port}/ws`)
+      expect(tunnel.status).toBe(101)
+      await within(tunnel.closed, 2000, 'WebSocket tunnel close')
+    }
+    finally {
+      await proxy.close()
+      for (const socket of sockets) {
+        socket.destroy()
+      }
+      await new Promise<void>(resolve => server.close(() => resolve()))
+    }
+  })
+
+  it('answers 503 beyond the connection cap and frees the slot again', async () => {
+    const site = await startFixture((_request, response) => response.end('ok'))
+    const proxy = await createProxy(testConfig(), undefined, { maxConnections: 1 })
+    try {
+      const tunnel = await connectTunnel(proxy.port, site.origin.replace('http://', ''))
+      expect(tunnel.status).toBe(200)
+      expect((await request(proxy.port, `${site.origin}/blocked`)).status).toBe(503)
+
+      tunnel.socket.destroy()
+      await within(tunnel.closed, 2000, 'CONNECT tunnel close')
+
+      let status = 0
+      for (let attempt = 0; attempt < 100 && status !== 200; attempt++) {
+        status = (await request(proxy.port, `${site.origin}/after`)).status
+        if (status !== 200) {
+          await new Promise(resolve => setTimeout(resolve, 10))
+        }
+      }
+      expect(status).toBe(200)
+    }
+    finally {
+      await proxy.close()
+      await site.close()
     }
   })
 

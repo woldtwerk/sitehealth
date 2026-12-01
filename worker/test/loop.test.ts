@@ -62,7 +62,7 @@ describe('job loop', () => {
       },
       postResult: async () => {
         posted = true
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const fetcher = {
@@ -98,7 +98,7 @@ describe('job loop', () => {
       heartbeat: async () => 120,
       postResult: async (_id, result): Promise<ResultOutcome> => {
         captured.body = result
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const fetcher = {
@@ -129,7 +129,7 @@ describe('job loop', () => {
       heartbeat: async () => 120,
       postResult: async (_id, result): Promise<ResultOutcome> => {
         captured.body = result
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const fetcher = {
@@ -154,7 +154,7 @@ describe('job loop', () => {
     }
   })
 
-  it('reports a failure when Drupal rejects the result', async () => {
+  it('reports the reason when Drupal rejects the result', async () => {
     let claimCount = 0
     const bodies: Record<string, unknown>[] = []
     const api: ApiClient = {
@@ -165,7 +165,42 @@ describe('job loop', () => {
       heartbeat: async () => 120,
       postResult: async (_id, result): Promise<ResultOutcome> => {
         bodies.push(result)
-        return result.status === 'completed' ? 'rejected' : 'stored'
+        return result.status === 'completed'
+          ? { status: 'rejected', error: 'Drupal rejected the result (422): scores must be numbers' }
+          : { status: 'stored', error: null }
+      },
+    }
+    const fetcher = { fetch: async (reference: string): Promise<SiteResponse> => response(reference) }
+    const shutdown = new AbortController()
+    const running = runLoop(api, fetcher, testConfig(), shutdown.signal, async () => auditResult())
+    try {
+      await waitFor(() => bodies.length === 2)
+      expect(bodies[1]).toEqual({
+        leaseToken: 'a'.repeat(64),
+        status: 'failed',
+        error: 'Drupal rejected the result (422): scores must be numbers',
+      })
+    }
+    finally {
+      shutdown.abort()
+      await running
+    }
+  })
+
+  it('keeps the generic failure text when a rejection has no reason', async () => {
+    let claimCount = 0
+    const bodies: Record<string, unknown>[] = []
+    const api: ApiClient = {
+      claim: async () => {
+        claimCount++
+        return claimCount === 1 ? auditJob() : null
+      },
+      heartbeat: async () => 120,
+      postResult: async (_id, result): Promise<ResultOutcome> => {
+        bodies.push(result)
+        return result.status === 'completed'
+          ? { status: 'rejected', error: null }
+          : { status: 'stored', error: null }
       },
     }
     const fetcher = { fetch: async (reference: string): Promise<SiteResponse> => response(reference) }
@@ -196,7 +231,7 @@ describe('job loop', () => {
       heartbeat: async () => 120,
       postResult: async (_id, result): Promise<ResultOutcome> => {
         captured.body = result
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const expected = auditResult()
@@ -228,7 +263,7 @@ describe('job loop', () => {
       heartbeat: async () => 120,
       postResult: async (_id, result): Promise<ResultOutcome> => {
         captured.body = result
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const auditor = async (): Promise<AuditResult> => auditResult()
@@ -264,7 +299,7 @@ describe('job loop', () => {
       postResult: async (): Promise<ResultOutcome> => {
         posting = true
         await waitFor(() => heartbeats >= 2)
-        return 'stored'
+        return { status: 'stored', error: null }
       },
     }
     const fetcher = {

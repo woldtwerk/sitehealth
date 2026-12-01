@@ -1,7 +1,13 @@
 import type { AuditResult, CrawlResult, Job } from './types.ts'
 import { sleep } from './sleep.ts'
 
-export type ResultOutcome = 'stored' | 'lost' | 'rejected'
+export type ResultStatus = 'stored' | 'lost' | 'rejected'
+
+export interface ResultOutcome {
+  status: ResultStatus
+  /** Drupal's reason for a 4xx rejection, already redacted and shortened. */
+  error: string | null
+}
 
 export interface ApiClient {
   claim: (signal?: AbortSignal) => Promise<Job | null>
@@ -21,6 +27,17 @@ const RESULT_TIMEOUT_MS = 120_000
 
 function object(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null
+}
+
+const REJECTION_LIMIT = 255
+
+/** The rejection text the job failure carries; the token never reaches Drupal. */
+export function rejectionText(status: number, detail: string, token: string): string {
+  const redacted = (token === '' ? detail : detail.replaceAll(token, '[redacted]')).trim()
+  const text = redacted === ''
+    ? `Drupal rejected the result (${status})`
+    : `Drupal rejected the result (${status}): ${redacted}`
+  return text.slice(0, REJECTION_LIMIT)
 }
 
 export class WorkerApi implements ApiClient {
@@ -106,19 +123,17 @@ export class WorkerApi implements ApiClient {
           this.resultTimeoutMs,
         )
         if (response.status === 200 || response.status === 204) {
-          return 'stored'
+          return { status: 'stored', error: null }
         }
         if (response.status === 409) {
-          return 'lost'
+          return { status: 'lost', error: null }
         }
         json = response.json
         if (response.status < 500) {
           const detail = object(json)?.error
-          const message = typeof detail === 'string'
-            ? detail.replaceAll(this.token, '[redacted]').slice(0, 255)
-            : ''
-          console.warn(`Result for job ${jobId} rejected with status ${response.status}${message ? `: ${message}` : ''}`)
-          return 'rejected'
+          const error = rejectionText(response.status, typeof detail === 'string' ? detail : '', this.token)
+          console.warn(`Result for job ${jobId} rejected: ${error}`)
+          return { status: 'rejected', error }
         }
       }
       catch (error) {
@@ -130,7 +145,8 @@ export class WorkerApi implements ApiClient {
         await sleep(500 * (attempt + 1), signal)
       }
     }
-    return 'rejected'
+    // A 5xx that never recovered or a network failure: no reason to quote.
+    return { status: 'rejected', error: null }
   }
 }
 

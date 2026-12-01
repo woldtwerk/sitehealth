@@ -21,6 +21,52 @@ const HOP_BY_HOP = [
   'upgrade',
 ]
 
+// Longer than Lighthouse waits for a page load (45 s), so a quiet WebSocket or
+// a slow first byte does not change what an audit sees.
+const DEFAULT_IDLE_TIMEOUT_MS = 60_000
+const DEFAULT_MAX_CONNECTIONS = 128
+
+export interface ProxyOptions {
+  /** Destroy a proxied connection after this long without activity. */
+  idleTimeoutMs?: number
+  /** Most concurrently proxied connections; further ones get 503. */
+  maxConnections?: number
+}
+
+interface IdleGuard {
+  bump: () => void
+  clear: () => void
+}
+
+/** Resets on activity; fires once after the connection has been quiet for too long. */
+function idleGuard(timeoutMs: number, onIdle: () => void): IdleGuard {
+  let timer: NodeJS.Timeout | undefined
+  let stopped = false
+  return {
+    bump: () => {
+      if (stopped) {
+        return
+      }
+      if (timer !== undefined) {
+        clearTimeout(timer)
+      }
+      timer = setTimeout(() => {
+        stopped = true
+        timer = undefined
+        onIdle()
+      }, timeoutMs)
+      timer.unref()
+    },
+    clear: () => {
+      stopped = true
+      if (timer !== undefined) {
+        clearTimeout(timer)
+        timer = undefined
+      }
+    },
+  }
+}
+
 /** Remove hop-by-hop and proxy headers; a WebSocket tunnel keeps its handshake pair. */
 function cleanHeaders(headers: http.IncomingHttpHeaders, tunnel = false): http.OutgoingHttpHeaders {
   const connection = typeof headers.connection === 'string' ? headers.connection.toLowerCase() : ''
@@ -55,8 +101,29 @@ function authority(text: string): { host: string, port: number } | null {
  * upgrade is resolved through the same guard as SiteFetcher, and the checked
  * address is the one we connect to (no second, unchecked DNS lookup).
  */
-export async function createProxy(config: Config, resolver?: Resolver): Promise<FilteringProxy> {
+export async function createProxy(
+  config: Config,
+  resolver?: Resolver,
+  options: ProxyOptions = {},
+): Promise<FilteringProxy> {
   const lookup = makeLookup(config.allowPrivateHosts, resolver)
+  const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS
+  const maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS
+  let activeConnections = 0
+  /** Reserves one connection slot; null when the cap is reached. */
+  const acquire = (): (() => void) | null => {
+    if (activeConnections >= maxConnections) {
+      return null
+    }
+    activeConnections++
+    let released = false
+    return () => {
+      if (!released) {
+        released = true
+        activeConnections--
+      }
+    }
+  }
   const sockets = new Set<net.Socket>()
   const track = (socket: net.Socket): void => {
     sockets.add(socket)
@@ -121,14 +188,50 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
 
   server.on('request', (request, response) => {
     void (async () => {
+      const release = acquire()
+      if (release === null) {
+        response.writeHead(503, { 'content-length': '0', 'connection': 'close' }).end()
+        return
+      }
+
+      let upstream: http.ClientRequest | undefined
+      let settled = false
+      const idle = idleGuard(idleTimeoutMs, () => {
+        upstream?.destroy()
+        if (!response.headersSent && !response.destroyed) {
+          try {
+            response.writeHead(504, { 'content-length': '0', 'connection': 'close' })
+            response.end()
+            return
+          }
+          catch {
+            // The socket went away underneath us; fall through to a hard destroy.
+          }
+        }
+        response.destroy()
+      })
+      const settle = (): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        idle.clear()
+        release()
+      }
+      idle.bump()
+      response.once('close', settle)
+
       const target = await guardUrl(request.url ?? '')
+      if (settled || response.destroyed) {
+        return
+      }
       if (target === null) {
         response.writeHead(403).end()
         return
       }
       const headers = cleanHeaders(request.headers)
       headers.host = target.host
-      const upstream = http.request({
+      upstream = http.request({
         host: target.address,
         port: target.port,
         method: request.method,
@@ -138,9 +241,11 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
       })
       upstream.on('socket', socket => track(socket))
       upstream.on('response', (incoming) => {
+        idle.bump()
         try {
           response.writeHead(incoming.statusCode ?? 502, cleanHeaders(incoming.headers))
           incoming.pipe(response)
+          incoming.on('data', idle.bump)
         }
         catch {
           incoming.resume()
@@ -148,21 +253,54 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
         }
       })
       upstream.on('error', () => badGateway(response))
-      response.on('close', () => upstream.destroy())
+      response.on('close', () => upstream?.destroy())
       request.pipe(upstream)
+      request.on('data', idle.bump)
     })()
   })
 
   server.on('upgrade', (request, client, head) => {
     void (async () => {
+      const release = acquire()
+      if (release === null) {
+        client.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+        return
+      }
+
+      let upstream: http.ClientRequest | undefined
+      let tunnel: net.Socket | undefined
+      let settled = false
+      const idle = idleGuard(idleTimeoutMs, () => {
+        upstream?.destroy()
+        tunnel?.destroy()
+        client.destroy()
+      })
+      const settle = (): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        idle.clear()
+        release()
+      }
+      idle.bump()
+      client.once('close', () => {
+        upstream?.destroy()
+        tunnel?.destroy()
+        settle()
+      })
+
       const target = await guardUrl(request.url ?? '')
+      if (settled || client.destroyed) {
+        return
+      }
       if (target === null) {
         client.end('HTTP/1.1 403 Forbidden\r\n\r\n')
         return
       }
       const headers = cleanHeaders(request.headers, true)
       headers.host = target.host
-      const upstream = http.request({
+      upstream = http.request({
         host: target.address,
         port: target.port,
         method: request.method,
@@ -174,6 +312,12 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
       upstream.setHeader('connection', 'Upgrade')
       upstream.on('socket', socket => track(socket))
       upstream.on('upgrade', (incoming, socket, responseHead) => {
+        tunnel = socket
+        track(socket)
+        if (client.destroyed) {
+          socket.destroy()
+          return
+        }
         client.write(`HTTP/1.1 ${incoming.statusCode} ${incoming.statusMessage}\r\n`)
         for (const [name, value] of Object.entries(cleanHeaders(incoming.headers, true))) {
           if (Array.isArray(value)) {
@@ -192,9 +336,10 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
         if (head.length > 0) {
           socket.write(head)
         }
-        track(socket)
         socket.pipe(client)
         client.pipe(socket)
+        socket.on('data', idle.bump)
+        client.on('data', idle.bump)
       })
       upstream.on('response', (incoming) => {
         // An upstream that answers the upgrade with a normal response leaves
@@ -203,31 +348,65 @@ export async function createProxy(config: Config, resolver?: Resolver): Promise<
         client.end(`HTTP/1.1 ${incoming.statusCode ?? 502} ${incoming.statusMessage ?? ''}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`)
       })
       upstream.on('error', () => client.destroy())
-      client.on('close', () => upstream.destroy())
       upstream.end()
     })()
   })
 
   server.on('connect', (request, client, head) => {
     void (async () => {
+      const release = acquire()
+      if (release === null) {
+        client.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+        return
+      }
+
+      let upstream: net.Socket | undefined
+      let settled = false
+      const idle = idleGuard(idleTimeoutMs, () => {
+        upstream?.destroy()
+        client.destroy()
+      })
+      const settle = (): void => {
+        if (settled) {
+          return
+        }
+        settled = true
+        idle.clear()
+        release()
+      }
+      idle.bump()
+      client.once('close', () => {
+        upstream?.destroy()
+        settle()
+      })
+
       const target = authority(request.url ?? '')
       const address = target === null ? null : await addressFor(target.host)
+      if (settled || client.destroyed) {
+        return
+      }
       if (target === null || address === null) {
         client.end('HTTP/1.1 403 Forbidden\r\n\r\n')
         return
       }
-      const upstream = net.connect({ host: address, port: target.port })
-      track(upstream)
-      upstream.on('connect', () => {
+      const socket = net.connect({ host: address, port: target.port })
+      upstream = socket
+      track(socket)
+      socket.on('connect', () => {
+        if (client.destroyed) {
+          socket.destroy()
+          return
+        }
         client.write('HTTP/1.1 200 Connection Established\r\n\r\n')
         if (head.length > 0) {
-          upstream.write(head)
+          socket.write(head)
         }
-        client.pipe(upstream)
-        upstream.pipe(client)
+        client.pipe(socket)
+        socket.pipe(client)
+        client.on('data', idle.bump)
+        socket.on('data', idle.bump)
       })
-      upstream.on('error', () => client.destroy())
-      client.on('close', () => upstream.destroy())
+      socket.on('error', () => client.destroy())
     })()
   })
 

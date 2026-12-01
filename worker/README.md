@@ -46,6 +46,11 @@ posts `completed` or `failed`. A lost lease (`409`) aborts the crawl and posts
 nothing. With no job it idles for five seconds; API errors use exponential
 backoff up to 60 seconds. `SIGTERM` and `SIGINT` abort and exit cleanly.
 
+When Drupal rejects a completed result with a 4xx, the worker posts a failure
+that quotes Drupal's reason (`Drupal rejected the result (<status>): <error>`,
+token redacted, at most 255 characters). After exhausted 5xx or network errors
+it keeps a generic text.
+
 ## Crawling
 
 Requests use undici with a manual redirect limit of five hops. The SSRF guard
@@ -107,8 +112,12 @@ upgrades use the same address check as `SiteFetcher`: DNS is resolved with
 proxy connects to. Other schemes, user info and proxy headers are rejected or
 stripped. QUIC, DNS prefetch and background networking are off, WebRTC cannot
 use non-proxied UDP, and Chromium gets a minimal `env` without `SITEHEALTH_*`
-variables. Lighthouse attaches to a remote debugging port bound to
-`127.0.0.1`. The browser is closed in `finally` and when the job is aborted.
+variables. Chromium chooses the remote debugging port itself
+(`--remote-debugging-port=0`, read from `DevToolsActivePort`), bound to
+`127.0.0.1`, so no other process can take a port the worker picked. Proxied
+connections are destroyed after 60 seconds without activity (a clean `504`
+when no response has started yet), and at most 128 are proxied at once; further
+ones get `503`. The browser is closed in `finally` and when the job is aborted.
 The browser tests include positive controls: a plain Chromium (and, for WebRTC,
 one with the proxy but without the policy flag) must reach the blocked test
 servers before the hardened browser is checked.
