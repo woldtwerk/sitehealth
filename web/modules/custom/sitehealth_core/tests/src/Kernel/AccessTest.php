@@ -70,26 +70,16 @@ final class AccessTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests the project operations.
+   * Tests the project and scan run operations.
    */
   public function testProjectAccess(): void {
     foreach ($this->matrix() as $label => $expected) {
-      foreach (['view', 'update', 'delete', 'scan'] as $i => $operation) {
-        $this->assertSame($expected[$i], $this->project->access($operation, $this->accounts[$label]), "$label $operation");
-      }
-    }
-  }
-
-  /**
-   * Tests the scan run operations: view and scan follow the project.
-   */
-  public function testScanRunAccess(): void {
-    foreach ($this->matrix() as $label => $expected) {
       $account = $this->accounts[$label];
-      $this->assertSame($expected[0], $this->run->access('view', $account), "$label view");
-      $this->assertSame($expected[3], $this->run->access('scan', $account), "$label scan");
-      $this->assertSame($expected[1], $this->run->access('update', $account), "$label update");
-      $this->assertSame($expected[2], $this->run->access('delete', $account), "$label delete");
+      foreach (['view', 'update', 'delete', 'scan'] as $i => $operation) {
+        $this->assertSame($expected[$i], $this->project->access($operation, $account), "$label project $operation");
+        // The scan run delegates "view" and "scan" to its project.
+        $this->assertSame($expected[$i], $this->run->access($operation, $account), "$label scan run $operation");
+      }
     }
   }
 
@@ -126,18 +116,6 @@ final class AccessTest extends SitehealthKernelTestBase {
     $this->assertTrue($access->isNeutral());
     $result = CacheableMetadata::createFromObject($access);
     $this->assertContains('user', $result->getCacheContexts());
-  }
-
-  /**
-   * Tests that changing the members is picked up.
-   */
-  public function testMembershipChange(): void {
-    $non_member = $this->accounts['non_member'];
-    $this->assertFalse($this->project->access('view', $non_member));
-    $this->project->set('members', [(int) $non_member->id()])->save();
-    // The handler remembers results within a request.
-    $this->container->get('entity_type.manager')->getAccessControlHandler('sitehealth_project')->resetCache();
-    $this->assertTrue($this->project->access('view', $non_member));
   }
 
   /**

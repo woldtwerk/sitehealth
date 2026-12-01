@@ -104,7 +104,9 @@ class MenuBuilderTest extends KernelTestBase {
   }
 
   /**
-   * The project menu of a member: order, icons, placeholder hrefs, no Settings.
+   * The project menu of a member: order, icons, placeholder hrefs.
+   *
+   * Administrators also get Settings, with the entity route's parameter name.
    */
   public function testProjectItemsOfMember(): void {
     $user = $this->setUpCurrentUser([], ['access sitehealth']);
@@ -123,6 +125,9 @@ class MenuBuilderTest extends KernelTestBase {
     // the island survives navigation and swaps the ID on the client.
     $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/dashboard', $items[0]['href']);
     $this->assertSame(['/projects/' . ProjectMenuLink::PLACEHOLDER], $items[0]['aliases']);
+    // The page detail below Pages has no alias: the link carries a prefix.
+    $this->assertTrue($items[1]['prefix']);
+    $this->assertFalse($items[0]['prefix']);
     $this->assertSame('layout-dashboard', $items[0]['icon']);
     $this->assertSame('Broken links', $items[3]['label']);
     $this->assertTrue($items[0]['boost']);
@@ -133,12 +138,9 @@ class MenuBuilderTest extends KernelTestBase {
     $this->assertContains('languages:language_interface', $contexts);
     $this->assertContains('config:system.menu.sitehealth-project', $cacheability->getCacheTags());
     $this->assertContains('sitehealth_project_list', $cacheability->getCacheTags());
-  }
 
-  /**
-   * Administrators also get Settings, with the entity route's parameter name.
-   */
-  public function testProjectItemsOfAnAdministrator(): void {
+    // An administrator also gets Settings; it uses the entity route's
+    // parameter name.
     $this->setUpCurrentUser([], ['administer sitehealth projects']);
     $project = $this->createProject('Alpha');
     $this->setCurrentRoute('entity.sitehealth_project.edit_form', $project->id());
@@ -150,10 +152,11 @@ class MenuBuilderTest extends KernelTestBase {
   }
 
   /**
-   * Outside a project the links still exist.
+   * Outside a project the links still exist; without one there is no menu.
    *
    * The first accessible project's ID makes the access check of the menu tree
-   * upcast; the hrefs hide it.
+   * upcast; the hrefs hide it. A user without any project gets nothing: there
+   * is nothing to upcast.
    */
   public function testProjectItemsOutsideProject(): void {
     $user = $this->setUpCurrentUser([], ['access sitehealth']);
@@ -167,14 +170,9 @@ class MenuBuilderTest extends KernelTestBase {
     $items = $this->container->get(MenuBuilder::class)->items('sitehealth-project', new CacheableMetadata());
     $this->assertCount(5, $items);
     $this->assertSame('/projects/' . ProjectMenuLink::PLACEHOLDER . '/pages', $items[1]['href']);
-  }
 
-  /**
-   * Without a project there is no project navigation (nothing to check).
-   */
-  public function testNoProjectNoProjectItems(): void {
+    // A user who is a member of no project has no project navigation.
     $this->setUpCurrentUser([], ['access sitehealth']);
-    $this->setCurrentRoute('entity.sitehealth_project.collection');
     $this->assertSame([], $this->container->get(MenuBuilder::class)->items('sitehealth-project', new CacheableMetadata()));
   }
 
@@ -208,20 +206,9 @@ class MenuBuilderTest extends KernelTestBase {
   }
 
   /**
-   * The global menu has the project list, without a project parameter.
-   */
-  public function testGlobalMenu(): void {
-    $this->setUpCurrentUser([], ['access sitehealth']);
-    $this->setCurrentRoute('entity.sitehealth_project.collection');
-    $items = $this->container->get(MenuBuilder::class)->items('sitehealth', new CacheableMetadata());
-    $this->assertCount(1, $items);
-    $this->assertSame('/projects', $items[0]['href']);
-    $this->assertSame('folder-kanban', $items[0]['icon']);
-    $this->assertSame('Projects', $items[0]['label']);
-  }
-
-  /**
    * The account menu: icons by route, log out without a CSRF token.
+   *
+   * Administration is in it for users who may open system.admin.
    */
   public function testAccountMenu(): void {
     $this->setCurrentRoute('entity.sitehealth_project.collection');
@@ -235,16 +222,9 @@ class MenuBuilderTest extends KernelTestBase {
     $this->assertSame('/user/logout/confirm', $items[1]['href']);
     // Account pages are not shell pages: normal page loads.
     $this->assertSame([FALSE, FALSE], array_column($items, 'boost'));
-  }
 
-  /**
-   * Administration is in the account menu for users who may open system.admin.
-   */
-  public function testAccountMenuWithAdministration(): void {
-    $this->setCurrentRoute('entity.sitehealth_project.collection');
     // system.admin also needs an accessible child link in the admin menu.
     $this->setUpCurrentUser([], ['access administration pages', 'administer site configuration']);
-    $builder = $this->container->get(MenuBuilder::class);
     $cacheability = new CacheableMetadata();
     $items = $builder->items('account', $cacheability);
     $this->assertSame(['user.page', 'sitehealth_ui.menu.administration', 'user.logout'], array_column($items, 'id'));

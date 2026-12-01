@@ -149,7 +149,10 @@ class ProjectScreensTest extends BrowserTestBase {
     $encoded = json_decode((string) $island->attr('props'), TRUE, 512, JSON_THROW_ON_ERROR);
     $this->assertIsArray($encoded);
     // Every prop is a JSON string inside the attribute (decodeSerializedProps).
-    return array_map(static fn (mixed $value): mixed => is_string($value) ? json_decode($value, TRUE) ?? $value : $value, $encoded);
+    return array_map(
+      static fn (mixed $value): mixed => is_string($value) ? json_decode($value, TRUE) ?? $value : $value,
+      $encoded,
+    );
   }
 
   /**
@@ -199,10 +202,25 @@ class ProjectScreensTest extends BrowserTestBase {
   }
 
   /**
-   * The list: rows with name, URL, member count, schedule; "Add project".
+   * The list: an empty state with the call to action, then rows.
+   *
+   * A row shows name, URL, member count and schedule.
    */
   public function testProjectList(): void {
     $member = $this->drupalCreateUser(['access sitehealth']);
+
+    // No project: an empty state, with the call to action for administrators.
+    $this->drupalLogin($this->admin);
+    $this->drupalGet('/projects');
+    $this->assertSession()->elementNotExists('css', 'main#main table');
+    $this->assertSession()->elementExists('css', 'main#main a[href="/projects/add"]');
+
+    $this->drupalLogin($member);
+    $this->drupalGet('/projects');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementNotExists('css', 'main#main table');
+    $this->assertSession()->elementNotExists('css', 'main#main a[href="/projects/add"]');
+
     $project = Project::create([
       'name' => 'Beta',
       'base_url' => 'https://beta.example.com',
@@ -231,22 +249,6 @@ class ProjectScreensTest extends BrowserTestBase {
   }
 
   /**
-   * No project: an empty state, with the call to action for administrators.
-   */
-  public function testEmptyList(): void {
-    $this->drupalLogin($this->admin);
-    $this->drupalGet('/projects');
-    $this->assertSession()->elementNotExists('css', 'main#main table');
-    $this->assertSession()->elementExists('css', 'main#main a[href="/projects/add"]');
-
-    $this->drupalLogin($this->drupalCreateUser(['access sitehealth']));
-    $this->drupalGet('/projects');
-    $this->assertSession()->statusCodeEquals(200);
-    $this->assertSession()->elementNotExists('css', 'main#main table');
-    $this->assertSession()->elementNotExists('css', 'main#main a[href="/projects/add"]');
-  }
-
-  /**
    * The project forms are admin only: members get 403, so does the list link.
    */
   public function testFormsAreForAdministrators(): void {
@@ -268,15 +270,22 @@ class ProjectScreensTest extends BrowserTestBase {
   }
 
   /**
-   * Create, edit and delete with a normal POST (no htmx): messages, redirects.
+   * Create, edit and delete with a normal POST (no htmx).
+   *
+   * A 303 with a Location (no HX-Location), messages, redirects and the
+   * assigned members.
    */
   public function testFormsWithNormalPost(): void {
     $member = $this->drupalCreateUser(['access sitehealth']);
+    $second = $this->drupalCreateUser(['access sitehealth'], 'Doe, John');
     $this->drupalLogin($this->admin);
 
     $this->drupalGet('/projects/add');
     $this->assertSession()->statusCodeEquals(200);
-    $this->assertSession()->elementExists('css', '#app-shell main#main canvas-island[data-component-id="sitehealth:entity-form"]');
+    $this->assertSession()->elementExists(
+      'css',
+      '#app-shell main#main canvas-island[data-component-id="sitehealth:entity-form"]',
+    );
     $this->assertSession()->elementTextEquals('css', 'main#main h1', 'Add project');
     $this->assertCount(1, $this->getSession()->getPage()->findAll('css', 'h1'));
     // The island carries the htmx target of the form; there is no form markup
@@ -286,17 +295,23 @@ class ProjectScreensTest extends BrowserTestBase {
     $this->assertSame('#main', $props['target']);
     $this->assertSame('innerHTML transition:true', $props['swap']);
 
+    // The tags string of the core widget: with a comma in the name, label and
+    // ID are quoted together.
+    $tags = $member->getAccountName() . ' (' . $member->id() . '), "' . $second->getAccountName() . ' (' . $second->id() . ')"';
     $response = $this->postIslandForm($props, [
       'name[0][value]' => 'Gamma',
       'base_url[0][value]' => 'https://gamma.example.com',
-      'members[target_id]' => $member->getAccountName() . ' (' . $member->id() . ')',
+      'members[target_id]' => $tags,
     ], FALSE);
     $this->assertSame(303, $response->getStatusCode());
+    // Without the htmx header the same POST is a normal redirect.
+    $this->assertNull($response->getHeader('HX-Location'));
     $this->getSession()->getDriver()->getClient()->followRedirects(TRUE);
     $this->drupalGet($response->getHeader('Location'));
     $project = $this->loadProject('Gamma');
     $this->assertNotNull($project);
-    $this->assertSame([(int) $member->id()], $project->getMemberIds());
+    $this->assertStringEndsWith('/projects/' . $project->id() . '/dashboard', $response->getHeader('Location'));
+    $this->assertEqualsCanonicalizing([(int) $member->id(), (int) $second->id()], $project->getMemberIds());
     $this->assertSession()->addressEquals('/projects/' . $project->id() . '/dashboard');
     $this->assertSession()->pageTextContains('Created project Gamma.');
 
@@ -313,7 +328,7 @@ class ProjectScreensTest extends BrowserTestBase {
     $this->drupalGet($response->getHeader('Location'));
     $this->assertSession()->addressEquals('/projects/' . $project->id() . '/dashboard');
     $this->assertSession()->pageTextContains('Saved project Gamma 2.');
-    $this->assertSame([(int) $member->id()], $this->loadProject('Gamma 2')?->getMemberIds());
+    $this->assertEqualsCanonicalizing([(int) $member->id(), (int) $second->id()], $this->loadProject('Gamma 2')?->getMemberIds());
 
     $this->drupalGet('/projects/' . $project->id() . '/delete');
     $this->assertSession()->elementTextEquals('css', 'main#main h1', 'Delete Gamma 2');
@@ -398,47 +413,6 @@ class ProjectScreensTest extends BrowserTestBase {
     $response = $this->postLikeHtmx([], 'Delete');
     $this->assertNull($this->loadProject('Delta'));
     $this->assertSame('/projects', json_decode($response->getHeader('HX-Location'), TRUE)['path']);
-  }
-
-  /**
-   * Without the htmx header the same POST is a normal redirect.
-   */
-  public function testSamePostWithoutHtmxRedirects(): void {
-    $this->drupalLogin($this->admin);
-    $this->drupalGet('/projects/add');
-    $props = $this->islandProps($this->getSession()->getPage()->getContent());
-    $response = $this->postIslandForm($props, [
-      'name[0][value]' => 'Epsilon',
-      'base_url[0][value]' => 'https://epsilon.example.com',
-    ], FALSE);
-    $project = $this->loadProject('Epsilon');
-    $this->assertNotNull($project);
-    $this->assertSame(303, $response->getStatusCode());
-    $this->assertNull($response->getHeader('HX-Location'));
-    $this->assertStringEndsWith('/projects/' . $project->id() . '/dashboard', $response->getHeader('Location'));
-  }
-
-  /**
-   * A project created with members: the members are assigned.
-   */
-  public function testCreateWithMembers(): void {
-    $first = $this->drupalCreateUser(['access sitehealth'], 'Alice');
-    $second = $this->drupalCreateUser(['access sitehealth'], 'Doe, John');
-    $this->drupalLogin($this->admin);
-    $this->drupalGet('/projects/add');
-    $props = $this->islandProps($this->getSession()->getPage()->getContent());
-    // The tags string of the core widget: with a comma in the name, label and
-    // ID are quoted together.
-    $tags = $first->getAccountName() . ' (' . $first->id() . '), "' . $second->getAccountName() . ' (' . $second->id() . ')"';
-    $response = $this->postIslandForm($props, [
-      'name[0][value]' => 'Zeta',
-      'base_url[0][value]' => 'https://zeta.example.com',
-      'members[target_id]' => $tags,
-    ], FALSE);
-    $project = $this->loadProject('Zeta');
-    $this->assertNotNull($project);
-    $this->assertSame(303, $response->getStatusCode());
-    $this->assertEqualsCanonicalizing([(int) $first->id(), (int) $second->id()], $project->getMemberIds());
   }
 
 }

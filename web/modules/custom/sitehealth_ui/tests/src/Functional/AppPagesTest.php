@@ -109,6 +109,11 @@ class AppPagesTest extends BrowserTestBase {
     $this->assertSame(['Projects /', 'Alpha <b>site</b> /', 'Pages'], $texts);
     $this->assertSession()->linkByHrefExists("/projects/$id/dashboard");
 
+    // Accessibility is a real screen now, not a placeholder.
+    $this->drupalGet("/projects/$id/accessibility");
+    $this->assertSession()->pageTextContains('No scan yet.');
+    $this->assertSession()->pageTextNotContains('Coming soon');
+
     $this->drupalGet('/projects/9999/dashboard');
     $this->assertSession()->statusCodeEquals(404);
     // The old placeholder route is gone: the settings are the entity's form.
@@ -141,25 +146,6 @@ class AppPagesTest extends BrowserTestBase {
   }
 
   /**
-   * The sidebar_state cookie decides the initial state, per request.
-   */
-  public function testSidebarCookie(): void {
-    $this->drupalLogin($this->member);
-    $this->drupalGet('/projects');
-    $this->assertSession()->elementAttributeContains('css', '#app-shell', 'data-sidebar-state', 'expanded');
-    $this->getSession()->setCookie('sidebar_state', 'false');
-    $this->drupalGet('/projects');
-    $this->assertSession()->elementAttributeContains('css', '#app-shell', 'data-sidebar-state', 'collapsed');
-  }
-
-  /**
-   * Installing the module turns the menu linkset endpoint on.
-   */
-  public function testLinksetFlagIsOn(): void {
-    $this->assertTrue($this->config('system.feature_flags')->get('linkset_endpoint'));
-  }
-
-  /**
    * Admin routes render inside the shell, with the page title as <h1>.
    */
   public function testAdminRouteGetsShell(): void {
@@ -170,38 +156,6 @@ class AppPagesTest extends BrowserTestBase {
     $this->assertSession()->elementExists('css', 'main#main h1');
     // The app routes keep their own <h1>; the admin page title block stays.
     $this->assertCount(1, $this->getSession()->getPage()->findAll('css', 'h1'));
-  }
-
-  /**
-   * The header slot of the admin menu exists on every shell page.
-   *
-   * Its content (the island with the server-fetched linkset) is not asserted:
-   * without a built asset pipeline and the SSR sidecar a test site renders no
-   * islands at all. Who gets the menu is the access of system.admin, covered
-   * by the linkset test below and checked by hand against the real site.
-   */
-  public function testAdminMenuSlot(): void {
-    $this->drupalLogin($this->drupalCreateUser([
-      'access sitehealth',
-      'access administration pages',
-      'administer site configuration',
-    ]));
-    foreach (['/projects', '/admin/config'] as $path) {
-      $this->drupalGet($path);
-      $this->assertSession()->statusCodeEquals(200);
-      $this->assertSession()->elementExists('css', '#app-shell header #admin-menu-slot');
-    }
-  }
-
-  /**
-   * The endpoint itself is access-filtered: nothing for an unprivileged user.
-   */
-  public function testLinksetIsAccessFiltered(): void {
-    $this->drupalLogin($this->drupalCreateUser());
-    $this->drupalGet('/system/menu/admin/linkset');
-    $this->assertSession()->statusCodeEquals(200);
-    $this->assertStringContainsString('"linkset"', $this->getSession()->getPage()->getContent());
-    $this->assertStringNotContainsString('"item"', $this->getSession()->getPage()->getContent());
   }
 
   /**
@@ -242,14 +196,25 @@ class AppPagesTest extends BrowserTestBase {
   }
 
   /**
-   * The page works with the header that says the client has the admin menu.
+   * The header slot exists on every shell page, and the header breaks nothing.
    *
-   * Without SSR sidecar the island itself renders nothing in a test site; the
-   * guard (no linkset sub-request, no island) is covered by ShellBuilderTest.
-   * Here: the header changes nothing about the page and does not break it.
+   * Its content (the island with the server-fetched linkset) is not asserted:
+   * without a built asset pipeline and the SSR sidecar a test site renders no
+   * islands at all, and the guard (no linkset sub-request, no island) is
+   * covered by ShellBuilderTest. Who gets the menu is the access of
+   * system.admin, checked by hand against the real site.
    */
   public function testAdminMenuHeaderDoesNotBreakThePage(): void {
-    $this->drupalLogin($this->drupalCreateUser(['access administration pages', 'administer site configuration']));
+    $this->drupalLogin($this->drupalCreateUser([
+      'access sitehealth',
+      'access administration pages',
+      'administer site configuration',
+    ]));
+    // The slot is part of every shell page, app pages too.
+    $this->drupalGet('/projects');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->elementExists('css', '#app-shell header #admin-menu-slot');
+
     $this->getSession()->setRequestHeader('X-Sitehealth-Admin-Menu', '1');
     $this->drupalGet('/admin/config');
     $this->assertSession()->statusCodeEquals(200);

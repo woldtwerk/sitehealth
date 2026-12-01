@@ -50,11 +50,28 @@ sitehealth_ui.dashboard:
 sitehealth_ui.pages:
   path: '/projects/{project}/pages'
   defaults:
-    _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::pages'
+    _controller: '\Drupal\sitehealth_ui\Controller\PagesController::pages'
     _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
     section: pages
   requirements: *project_access
   options: *project_options
+
+# The detail of one page. `page_id`, not `page`: `page` is the pager's query
+# argument. A page of another project is a 404 (the project is part of every
+# query of the screen).
+sitehealth_ui.page:
+  path: '/projects/{project}/pages/{page_id}'
+  defaults:
+    _controller: '\Drupal\sitehealth_ui\Controller\PagesController::page'
+    _title_callback: '\Drupal\sitehealth_ui\Controller\PagesController::title'
+  requirements:
+    _entity_access: 'project.view'
+    page_id: '\d+'
+  options:
+    _sitehealth_ui_app: TRUE
+    parameters:
+      project:
+        type: 'entity:sitehealth_project'
 
 sitehealth_ui.accessibility:
   path: '/projects/{project}/accessibility'
@@ -77,7 +94,7 @@ sitehealth_ui.links:
 sitehealth_ui.scans:
   path: '/projects/{project}/scans'
   defaults:
-    _controller: '\Drupal\sitehealth_ui\Controller\AppPageController::scans'
+    _controller: '\Drupal\sitehealth_ui\Controller\ScanHistoryController::scans'
     _title_callback: '\Drupal\sitehealth_ui\Controller\AppPageController::title'
     section: scans
   requirements: *project_access

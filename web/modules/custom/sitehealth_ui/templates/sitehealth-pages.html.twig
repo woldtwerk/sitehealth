@@ -1,0 +1,64 @@
+{#
+/**
+ * @file
+ * The pages of the newest completed scan of a project.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - scan_date: The short date of the run, or NULL.
+ * - headers: The column headers with their sort link, the sorted flag and its
+ *   order.
+ * - rows: Page path and detail URL, whether the result failed with its reason,
+ *   and the four scores ("—" when a score is missing).
+ * - pager: The core pager render array, or NULL.
+ * - empty: The translated empty state, or NULL.
+ * - labels: Translated strings.
+ *
+ * Paths and errors come from a scanned site: Twig escapes them, no |raw. The
+ * sorted column carries aria-sort; the pager sits in the .drupal-admin wrapper
+ * for the theme's admin styles.
+ */
+#}
+{{ header }}
+{% if scan_date %}
+  <p class="mt-2 text-sm text-muted-foreground">{{ labels.scan_date }} {{ scan_date }}</p>
+{% endif %}
+{% if empty %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ empty }}</p>
+{% else %}
+  <div class="mt-4 overflow-x-auto rounded-md border">
+    <table class="w-full text-sm">
+      <caption class="sr-only">{{ labels.caption }}</caption>
+      <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+        <tr>
+          {% for header in headers %}
+            {% if header.url %}
+              <th scope="col" class="px-4 py-2 font-medium" aria-sort="{{ header.active ? (header.order == 'asc' ? 'ascending' : 'descending') : 'none' }}">
+                <a href="{{ header.url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ header.label }}</a>
+              </th>
+            {% else %}
+              <th scope="col" class="px-4 py-2 font-medium">{{ header.label }}</th>
+            {% endif %}
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        {% for row in rows %}
+          <tr class="hover:bg-muted/30">
+            <th scope="row" class="px-4 py-2 text-left font-medium break-all">
+              <a href="{{ row.url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ row.path }}</a>
+            </th>
+            <td class="px-4 py-2">
+              {% if row.failed %}{{ labels.failed }}{% if row.error %}: {{ row.error }}{% endif %}{% else %}{{ labels.none }}{% endif %}
+            </td>
+            <td class="px-4 py-2 tabular-nums">{{ row.scores.performance }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.scores.accessibility }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.scores.best_practices }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.scores.seo }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="drupal-admin">{{ pager }}</div>
+{% endif %}

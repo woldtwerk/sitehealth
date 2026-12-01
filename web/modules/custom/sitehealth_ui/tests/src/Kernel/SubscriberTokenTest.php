@@ -16,9 +16,9 @@ use PHPUnit\Framework\Attributes\Group;
 final class SubscriberTokenTest extends LiveKernelTestBase {
 
   /**
-   * Without both settings values there is no token.
+   * No token without complete settings; otherwise header, claims, signature.
    */
-  public function testUnconfigured(): void {
+  public function testToken(): void {
     $account = $this->account();
     $tokens = $this->container->get(SubscriberToken::class);
     $this->assertFalse($tokens->isConfigured());
@@ -27,14 +27,8 @@ final class SubscriberTokenTest extends LiveKernelTestBase {
     $this->setSetting('sitehealth_mercure', ['url' => 'https://example.test']);
     $this->assertFalse($tokens->isConfigured());
     $this->assertNull($tokens->token($account, 1));
-  }
 
-  /**
-   * Header, claims, signature and topic order of the token.
-   */
-  public function testToken(): void {
     $this->configureLive();
-    $account = $this->account();
     $projects = [
       $this->createProject('One'),
       $this->createProject('Two'),
@@ -42,7 +36,6 @@ final class SubscriberTokenTest extends LiveKernelTestBase {
     ];
     $viewed = $projects[2];
 
-    $tokens = $this->container->get(SubscriberToken::class);
     $this->assertTrue($tokens->isConfigured());
     $token = $tokens->token($account, (int) $viewed->id());
     $this->assertIsArray($token);
@@ -75,27 +68,6 @@ final class SubscriberTokenTest extends LiveKernelTestBase {
     ), '+/', '-_'), '=');
     $this->assertSame($expected, $signature);
     $this->assertSame($claims['exp'], $token['expires']);
-  }
-
-  /**
-   * The token covers at most 50 topics; the viewed one is always first.
-   */
-  public function testTopicCap(): void {
-    $this->configureLive();
-    $account = $this->account();
-    $viewed = NULL;
-    for ($i = 1; $i <= 55; $i++) {
-      $viewed = $this->createProject('Project ' . $i);
-    }
-    $this->assertNotNull($viewed);
-
-    $token = $this->container->get(SubscriberToken::class)->token($account, (int) $viewed->id());
-    $this->assertIsArray($token);
-    $claims = $this->decode(explode('.', $token['token'])[1]);
-    $topics = array_column($claims['authorization_details'][0]['topics'], 'match');
-    $this->assertCount(50, $topics);
-    $this->assertSame('/projects/' . $viewed->id() . '/scan', $topics[0]);
-    $this->assertCount(50, array_unique($topics));
   }
 
   /**

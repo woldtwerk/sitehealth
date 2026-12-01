@@ -1,0 +1,116 @@
+{#
+/**
+ * @file
+ * One page of a project: its Lighthouse scores, its open axe issues and the
+ * audits that did not pass.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - page: The page URL, path and active flag.
+ * - results: The mobile and desktop result of the newest run, with its date,
+ *   its failure reason and the four scores; empty once retention removed the
+ *   last result of the page.
+ * - issues: The open axe issues: severity, help text, selector, rest of the
+ *   summary. They outlive the results: retention keeps them.
+ * - issues_pager: The core pager render array of the issues, or NULL.
+ * - issues_empty: The translated empty state of the issues, or NULL; only set
+ *   when a result exists (without one, "no open issues" is not claimed).
+ * - audits: The failed Lighthouse audits grouped by category.
+ * - report_missing: The translated message when the report cannot be read.
+ * - labels: Translated strings.
+ *
+ * URLs, selectors, summaries and audit text come from a scanned site: Twig
+ * escapes them, no |raw. External links carry rel="nofollow noopener
+ * noreferrer".
+ */
+#}
+{{ header }}
+<p class="mt-2 text-sm break-all">
+  <a href="{{ page.url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline-offset-4 hover:underline focus-visible:underline">{{ page.url }}</a>
+</p>
+{% if results %}
+  <section class="mt-6" aria-labelledby="sitehealth-page-scores">
+    <h2 id="sitehealth-page-scores" class="text-base font-medium">{{ labels.scores }}</h2>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+      {% for result in results %}
+        <div class="rounded-md border bg-card p-4 text-sm">
+          <h3 class="text-sm font-medium">
+            {{ result.label }}
+            {% if result.date %}<span class="font-normal text-muted-foreground"> — {{ labels.scan_date }} {{ result.date }}</span>{% endif %}
+          </h3>
+          {% if result.failed %}
+            <p class="mt-2 text-destructive">{{ labels.failed }}{% if result.error %}: {{ result.error }}{% endif %}</p>
+          {% else %}
+            <dl class="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+              {% for key, label in labels.metrics %}
+                <div>
+                  <dt class="text-muted-foreground">{{ label }}</dt>
+                  <dd class="font-medium tabular-nums">{{ result.scores[key] }}</dd>
+                </div>
+              {% endfor %}
+            </dl>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+{% else %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ labels.no_result }}</p>
+{% endif %}
+
+{% if issues or issues_empty %}
+  <section class="mt-8" aria-labelledby="sitehealth-page-issues">
+    <h2 id="sitehealth-page-issues" class="text-base font-medium">{{ labels.issues }}</h2>
+    {% if issues_empty %}
+      <p class="mt-2 text-sm text-muted-foreground">{{ issues_empty }}</p>
+    {% else %}
+      <div class="mt-2 overflow-x-auto rounded-md border">
+        <table class="w-full text-sm">
+          <caption class="sr-only">{{ labels.issues }}</caption>
+          <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+            <tr>
+              <th scope="col" class="px-4 py-2 font-medium">{{ labels.severity }}</th>
+              <th scope="col" class="px-4 py-2 font-medium">{{ labels.problem }}</th>
+              <th scope="col" class="px-4 py-2 font-medium">{{ labels.element }}</th>
+              <th scope="col" class="px-4 py-2 font-medium">{{ labels.details }}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y">
+            {% for row in issues %}
+              <tr class="hover:bg-muted/30">
+                <th scope="row" class="px-4 py-2 text-left font-medium">{{ row.impact }}</th>
+                <td class="px-4 py-2">{{ row.help }}</td>
+                <td class="px-4 py-2 break-all"><code>{{ row.selector }}</code></td>
+                <td class="px-4 py-2 whitespace-pre-line">{{ row.problem }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="drupal-admin">{{ issues_pager }}</div>
+    {% endif %}
+  </section>
+{% endif %}
+
+{% if results %}
+  <section class="mt-8" aria-labelledby="sitehealth-page-audits">
+    <h2 id="sitehealth-page-audits" class="text-base font-medium">{{ labels.audits }}</h2>
+    {% if report_missing %}
+      <p class="mt-2 text-sm text-muted-foreground">{{ report_missing }}</p>
+    {% elseif audits %}
+      {% for group in audits %}
+        <h3 class="mt-4 text-sm font-medium">{{ group.label }}</h3>
+        <ul class="mt-1 divide-y rounded-md border text-sm">
+          {% for audit in group.items %}
+            <li class="flex flex-wrap justify-between gap-2 px-4 py-2">
+              <span class="break-words">{{ audit.title }}</span>
+              {% if audit.value %}<span class="tabular-nums text-muted-foreground">{{ audit.value }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% endfor %}
+    {% else %}
+      <p class="mt-2 text-sm text-muted-foreground">{{ labels.no_failed_audits }}</p>
+    {% endif %}
+  </section>
+{% endif %}

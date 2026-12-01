@@ -26,7 +26,15 @@ use Drupal\sitehealth_ui\Plugin\Menu\ProjectMenuLink;
  * trail does not match these links either: their stored route parameters are
  * empty).
  *
- * @phpstan-type Item array{id: string, label: string, icon: string, href: string, aliases: list<string>, boost: bool}
+ * @phpstan-type Item array{
+ *   id: string,
+ *   label: string,
+ *   icon: string,
+ *   href: string,
+ *   aliases: list<string>,
+ *   prefix: bool,
+ *   boost: bool
+ * }
  */
 class MenuBuilder {
 
@@ -112,6 +120,7 @@ class MenuBuilder {
         static fn (string $alias): string => Url::fromRoute($alias, $parameters)->toString(),
         $aliases,
       ),
+      'prefix' => (bool) ($metadata['prefix'] ?? FALSE),
       // Only shell pages are swapped into #main; everything else (the account
       // form, log out) needs a normal page load.
       'boost' => (bool) $route->getOption('_sitehealth_ui_app') || $this->adminContext->isAdminRoute($route),

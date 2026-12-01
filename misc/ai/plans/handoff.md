@@ -4,6 +4,17 @@ Internal UEBERBIT tool to scan websites (crawl, Lighthouse, axe, broken links)
 with projects, scores and trends. Spec: `docs/sitehealth-spec.md`. Shell/admin
 findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 
+## Where things stand
+
+- Committed: spec steps 1 to 4 and the dashboard and broken links screens.
+  `main` is 6 commits ahead of `origin`; nothing pushed.
+- **Uncommitted:** the remaining step 5 tables (accessibility issues, pages, page
+  detail, scan history) and step 6 (retention cron).
+- **Open on the uncommitted work:** the audit is done (1 medium, 5 low findings,
+  below); all six are fixed in the working tree.
+- An untracked `session-*.md` in the repository root is not part of the work; do
+  not commit it.
+
 ## Done
 
 | Spec step | State | Commit |
@@ -13,11 +24,15 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 | 3. Worker API + crawl | done, see `misc/ai/plans/worker-api-crawl.md` | `feat: :sparkles: add the worker API and the crawl worker` |
 | 4a. Lighthouse/axe, issues, aggregation | done, see `misc/ai/plans/audit-lighthouse-axe.md` | `feat: :sparkles: audit pages with Lighthouse and axe` |
 | 4b. Live scan status through Mercure | done, see `misc/ai/plans/mercure-live-status.md` | `feat: :sparkles: update the dashboard live through Mercure` |
-| 5. UI | shell, navigation, admin pages, projects list/forms, favicon, project form island and toasts done; dashboard (scan start, status, scores and counts, see `misc/ai/plans/dashboard-scan.md`) and broken links done; pages, issues, history are placeholders | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
-| 6. Retention cron | not started | – |
+| 5. UI: shell, navigation, admin pages, projects, favicon, project form island, toasts, dashboard (`dashboard-scan.md`), broken links | done | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
+| 5. UI: accessibility issues, see `misc/ai/plans/issues-screen.md` | built, not committed | – |
+| 5. UI: pages, page detail, scan history, see `misc/ai/plans/pages-history.md` | built, not committed | – |
+| 5. UI: dashboard score cards with deltas, trend chart, cancel button | not started | – |
+| 6. Retention cron, see `misc/ai/plans/retention-cron.md` | built, not committed | – |
 
 Other commits: `d160eac` (spec + plan), `9155002` (config export, 163 files).
-All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
+Gitmoji style, subject line only. Recent commits are authored as `woldtwerk`,
+earlier notes named the UEBERBIT identity: confirm which one to use.
 
 ### Stack
 - Drupal 11.4.14, PHP 8.5, Node 26, MariaDB 11.8, ddev on **FrankenPHP**
@@ -42,28 +57,39 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   ported.
 - `sitehealth_core` (name because the theme owns `sitehealth`): Project and
   ScanRun entities, custom tables `sitehealth_page`, `sitehealth_page_result`,
-  `sitehealth_issue`, `sitehealth_link`; access handlers; permissions
-  `access sitehealth`, `administer sitehealth projects`;
-  `ProjectAccess::accessibleProjectIds()`; delete cascade.
+  `sitehealth_issue`, `sitehealth_link`, `sitehealth_job`; access handlers;
+  permissions `access sitehealth`, `administer sitehealth projects`;
+  `ProjectAccess::accessibleProjectIds()`; delete cascade; `ScanRepository` and
+  `IssueRepository` for the screens; `LighthouseReport` (parses a stored report);
+  `RetentionHooks` (cron).
 - `sitehealth_ui`: shell routes, Drupal menus `sitehealth-project` (custom
   `ProjectMenuLink` fills `{project}`) and `sitehealth`, user menu = core
   `account` + Administration link; lazy builders for sidebar and admin menu;
   htmx glue (`js/shell.ts`); admin pages in the shell; header admin
   NavigationMenu from `/system/menu/admin/linkset` (admin routes only);
   projects list, add/edit/delete forms; htmx form submission with
-  redirect → `HX-Location` (`HtmxRedirectSubscriber`).
+  redirect → `HX-Location` (`HtmxRedirectSubscriber`); screens in
+  `AppPageController` (projects, dashboard, accessibility, links),
+  `PagesController` and `ScanHistoryController`.
 - Theme `sitehealth`: shadcn primitives in `ui/`, SDC islands in
   `components/`, `css/drupal-admin.css` for core admin markup, core
   `hidden.module.css` overridden (`.visually-hidden` re-added in a layer).
 
 ### Verified
-- 2026-12-01: all PHPUnit tests under `modules/custom` pass (`run-tests.sh`
-  exits 1 on doc-comment deprecations in older test classes). Worker: 75 tests
-  and 17 browser tests, typecheck clean. Theme tests: 12 pass.
-- `pnpm run lint:js` / `lint:css` exit 0 (TS/TSX linting enabled; see
-  `eslint.config.mjs`). `lint:php` and `lint:phpstan` fail on findings listed
-  under known issues; phpstan is clean on the PHP source changed in steps 4a
-  and 4b.
+- 2026-12-01, with the uncommitted work: all 63 PHPUnit classes under
+  `modules/custom` pass (`run-tests.sh --concurrency 4`; it exits 1 on
+  doc-comment deprecations in older test classes). phpcs is clean on the changed
+  PHP files, phpstan on the 10 changed source files. `lint:js`, `lint:css` and
+  `msgfmt` pass.
+- 2026-12-01, before it: worker 75 tests and 17 browser tests, typecheck clean;
+  theme tests 12 pass. Neither was changed since.
+- Headless Chromium on the local site, new screens: issue filters, rule view,
+  back, empty filter, dashboard link, pages list and sorting, page detail, scan
+  history with deltas; no page, console or HTTP errors, no htmx parameters in
+  links. The local project has one page, so pagers and sorting over several pages
+  are covered by tests only. The page detail's Lighthouse audits section shows,
+  but its content was not compared with a real report (agents may not read
+  `private/`; tests use generated fixtures).
 - Real scan of `https://www.ueberbit.de` (1 page, mobile + desktop): completed
   in about 40 s with scores, issues and both reports.
 - Live dashboard in headless Chromium (worker container) with real scans:
@@ -81,6 +107,9 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 - Admin menu as header NavigationMenu, only on admin routes, click-only.
 - Project URLs use the entity ID (`/projects/{id}/…`), no slug.
 - Modules split: `sitehealth_core` (domain) / `sitehealth_ui` (UI).
+- Table filters and sorting are links, not GET forms. Accessibility issues are
+  grouped by rule; a rule opens its affected elements.
+- The pages list shows the newest **completed** run.
 
 ## Open
 
@@ -91,6 +120,14 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   `$settings['sdc_islands_ssr_secret'] = getenv('SDC_ISLANDS_SSR_SECRET') ?: NULL;`
   and
   `$settings['sitehealth_worker_token'] = getenv('SITEHEALTH_WORKER_TOKEN') ?: NULL;`.
+- Retention: the spec only limits page results (12 months) and reports (5 per
+  page). Rows in `sitehealth_link`, `sitehealth_issue`, `sitehealth_job` and
+  `sitehealth_page` are never expired and links grow with every scan. Decide on a
+  rule.
+- Cron: `automated_cron` is not enabled, so the retention (and the favicon queue)
+  needs a system cron calling `drush cron`, in production too.
+- The local test project (ID 3) is limited to 1 page: raise it to try progress,
+  pagers and sorting.
 - `.grok/` was committed: remove it and add it to `.gitignore`?
 - Remove Canvas? Plan: own render element + vendored Astro island runtime
   (MIT) in `sdc_islands`, Canvas optional (woldtwerk still needs it), then
@@ -99,10 +136,38 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
   lazy island, commit there.
 
 ### Next work (recommended order)
-1. Spec step 5 screens: pages, issues, history (server-rendered tables, htmx);
-   score cards and trend chart on the dashboard; cancel button and filters.
-   Until the issues screen exists, issues are only counted on the dashboard.
-2. Spec step 6: retention cron.
+1. Fix the audit findings worth fixing, rerun the checks, commit (suggested: issues screen with
+   pages and history, retention separately; they share `de.po`, the controller
+   and both READMEs).
+2. Layout of the new tables: the scan history (12 columns) scrolls sideways on a
+   1360 px window, long selectors wrap mid-word, table links are only underlined
+   on hover.
+3. Rest of step 5: score cards with deltas and trend chart on the dashboard
+   (React islands), cancel button.
+
+### Audit of the uncommitted work (2026-12-01)
+No access, cross-project, XSS, cache, retention or translation problem found.
+1. **Medium:** the page detail shows open issues only when the page has a stored
+   result. After the retention removed a page's last result, its issues are
+   still listed on the accessibility screen but hidden on the detail
+   (`sitehealth-page.html.twig`, `PagesController::page()`).
+2. Low: on the page detail no sidebar item is active (the Pages menu link lacks
+   `aliases: [sitehealth_ui.page]`).
+3. Low: `IssueRepository::rules()` needs row lookups, a temporary table and a
+   filesort, over all history with `status=all`. A covering index
+   `(project_id, rule_id, status, impact, page_id)` would help; it is a schema
+   update (sign-off). Latency not measured.
+4. Low: `LighthouseReport::fromUri()` checks the prefix without rejecting `..`,
+   so a hand-edited row could read another file inside `private://`.
+5. Low: a report just under the 20 MiB limit could exhaust memory in
+   `json_decode()` (estimate; real reports are far smaller).
+6. Low: a pager page out of range shows "no results" on the scan history
+   instead of the pager; the pages list clamps via `PagerSelectExtender` and
+   never showed the bug.
+All six findings are fixed in the working tree; the two minor notes (page loaded
+twice, retention log timezone) remain open.
+- Minor: the page detail loads the page twice (title callback); the retention
+  log line formats the date in PHP's time zone.
 
 ### Live status (step 4b)
 - Needs `$settings['sitehealth_mercure']` (`url` = public base URL,
@@ -146,8 +211,12 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 - `lint:php` fails (47 findings): 37 long translatable strings and type
   annotations in `asset_pipeline`, `sdc_islands` and `importmap_polyfill`, 10 in
   `sitehealth_core` / `sitehealth_ui`.
-- `lint:phpstan` fails (378 findings), including `mixed` type errors in
-  `sitehealth_core` / `sitehealth_ui` tests, new ones among them.
+- `lint:phpstan` fails (424 findings), including `mixed` type errors in
+  `sitehealth_core` / `sitehealth_ui` tests, new ones among them; none in
+  Sitehealth source files.
+- A module can implement `hook_theme()` only once: add screen templates to
+  `ThemeHooks::theme()`.
+- Run errors ("No page could be audited.") are stored and shown in English.
 - Member pages are `UNCACHEABLE` in Dynamic Page Cache (`user` context from
   membership access). Option: custom cache context for the user's accessible
   project set. Admin routes are uncacheable by core policy (`DenyAdminRoutes`).
@@ -168,12 +237,17 @@ All commits as `Willi Woldt <willi.woldt@ueberbit.de>`, gitmoji style.
 - Admins need `access user profiles` to pick project members.
 
 ## Working rules used
-- Coding is delegated to Sonnet subagents; main session orchestrates, verifies,
-  commits.
-- Parallel coders share one working tree (ddev mounts only this checkout): every
-  prompt names the coder's files and forbids `git checkout`, `restore`, `reset`,
-  `stash` and `clean`.
-- Run php/drush/pnpm/node/phpunit via `ddev exec` / `ddev drush`.
+- Coding is delegated to coder agents (Claude subagents, or `opencode run` when
+  switched on); the main session plans, verifies and commits.
+- Parallel coders share one working tree (ddev mounts only this checkout): give
+  every file one owner, and forbid `git checkout`, `restore`, `reset`, `stash`
+  and `clean` in every prompt.
+- Run php/drush/pnpm/node via `ddev exec` / `ddev drush`.
+- PHP tests only with core's `run-tests.sh`, at most 4 CPUs in total (two test
+  runs in parallel: `--concurrency 2` each). It takes one `--class` per run.
+- Never read or edit `web/sites/default/settings*.php` or `.ddev/.env`; never
+  read `private/`.
 - Strings: English source, German in the module's `translations/de.po`
   (informal du), `msgfmt --check`, `ddev drush locale:update`.
 - Deployments, migrations and uninstalls need a human sign-off.
+- Commit and push only when asked.

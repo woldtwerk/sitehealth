@@ -38,6 +38,7 @@ services:
   Drupal\sitehealth_core\Scan\CrawlResultStore: ~
   Drupal\sitehealth_core\Scan\AuditResultStore: ~
   Drupal\sitehealth_core\Scan\ScanRepository: ~
+  Drupal\sitehealth_core\Scan\IssueRepository: ~
   Drupal\sitehealth_core\Access\WorkerTokenAccessCheck:
     tags:
       - { name: access_check, applies_to: _sitehealth_worker_token, needs_incoming_request: TRUE }

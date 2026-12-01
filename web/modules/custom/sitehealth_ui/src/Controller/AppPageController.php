@@ -14,21 +14,21 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Entity\ScanRun;
+use Drupal\sitehealth_core\Scan\IssueRepository;
 use Drupal\sitehealth_core\Scan\ScanEvents;
 use Drupal\sitehealth_core\Scan\ScanRepository;
 use Drupal\sitehealth_ui\Form\StartScanForm;
 use Drupal\sitehealth_ui\Live\SubscriberToken;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
 use Drupal\user\UserInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
- * The pages of the app shell.
+ * The project list, the dashboard, the accessibility issues and the links.
  *
  * Every page is a heading (SDC `sitehealth:page-header`, which renders the
- * <h1> that gets focus after an htmx navigation) plus its content. The project
- * list is real, the sections of a project are placeholders (an empty-state
- * card) until their screens exist. The routes are the ones the real screens
- * will take over.
+ * <h1> that gets focus after an htmx navigation) plus its content. The pages,
+ * page detail and scan history screens are in controllers of their own.
  *
  * The page title is the route's title (title() below, "Pages – Project"), so
  * the controllers set no #title: a render array's #title would override it.
@@ -37,10 +37,13 @@ use Drupal\user\UserInterface;
 final class AppPageController extends ControllerBase {
 
   use AutowireTrait;
+  use ImpactLabelTrait;
+  use PageHeaderTrait;
 
   public function __construct(
     private readonly ProjectProviderInterface $projects,
     private readonly ScanRepository $scanRepository,
+    private readonly IssueRepository $issueRepository,
     private readonly FormBuilderInterface $formBuilderService,
     private readonly DateFormatterInterface $dateFormatter,
     private readonly ScanEvents $scanEvents,
@@ -211,6 +214,7 @@ final class AppPageController extends ControllerBase {
       '#no_scan' => $latest === NULL,
       '#latest' => $latest_info,
       '#crawled' => $crawled_info,
+      '#issues_url' => Url::fromRoute('sitehealth_ui.accessibility', ['project' => $project->id()])->toString(),
       '#active' => $active,
       '#live_url' => $live_url,
       '#live_active' => $active,
@@ -250,31 +254,269 @@ final class AppPageController extends ControllerBase {
   }
 
   /**
-   * The scanned pages with their scores.
+   * The accessibility issues: one row per rule, or the elements of one rule.
+   *
+   * The filter state lives in the query string (`status`, `severity`, `rule`),
+   * so a screen can be linked and reloaded. A value outside its list falls back
+   * to the default; an array value (`status[]=fixed`) is ignored without an
+   * error. The defaults are left out of the URL, and no filter link carries
+   * `page`.
    *
    * @return array<string, mixed>
    *   A render array.
    */
-  public function pages(Project $project): array {
-    return $this->page(
-      $this->t('Pages'),
-      $this->t('Every scanned page with its Lighthouse scores will appear here.'),
-      $project,
-    );
+  public function accessibility(Project $project, Request $request): array {
+    $status = $this->queryChoice($request, 'status', ['all', ...IssueRepository::STATUSES], 'open');
+    $severity = $this->queryChoice($request, 'severity', ['all', ...IssueRepository::IMPACTS], 'all');
+    $rule = $this->queryRule($request);
+
+    // Saving a run invalidates the list tag. Storing issues during a running
+    // scan only invalidates the run's own tag (progress is not a save of the
+    // run), so the latest run is a dependency as well.
+    $cacheability = CacheableMetadata::createFromObject($project)
+      ->addCacheTags(['sitehealth_scan_run_list'])
+      ->addCacheContexts([
+        'languages:language_interface',
+        'route',
+        'url.query_args:status',
+        'url.query_args:severity',
+        'url.query_args:rule',
+        'url.query_args.pagers:0',
+      ]);
+    $latest = $this->scanRepository->latestRun($project);
+    if ($latest instanceof ScanRun) {
+      $cacheability->addCacheableDependency($latest);
+    }
+
+    // The non-default filters, the query of every link of this view.
+    $filters = [];
+    if ($status !== 'open') {
+      $filters['status'] = $status;
+    }
+    if ($severity !== 'all') {
+      $filters['severity'] = $severity;
+    }
+    $status_filter = $status === 'all' ? NULL : $status;
+    $impact_filter = $severity === 'all' ? NULL : $severity;
+
+    $rows = [];
+    $pager = NULL;
+    $empty = NULL;
+    $help = NULL;
+    $help_url = NULL;
+    $all_rules_url = NULL;
+    $groups = [];
+    if ($latest === NULL) {
+      $empty = (string) $this->t('No scan yet.');
+    }
+    else {
+      $groups = [
+        [
+          'label' => (string) $this->t('Status', [], ['context' => 'Accessibility issues']),
+          'items' => $this->filterLinks(
+            $project, 'status', ['open', 'fixed', 'gone', 'all'], $status, 'open', $filters, $rule,
+          ),
+        ],
+        [
+          'label' => (string) $this->t('Severity', [], ['context' => 'Accessibility issues']),
+          'items' => $this->filterLinks(
+            $project, 'severity', ['all', ...IssueRepository::IMPACTS], $severity, 'all', $filters, $rule,
+          ),
+        ],
+      ];
+
+      if ($rule === NULL) {
+        foreach ($this->issueRepository->rules($project, $status_filter, $impact_filter) as $item) {
+          $rows[] = [
+            'url' => $this->accessibilityUrl($project, $filters + ['rule' => $item['rule_id']]),
+            'help' => $item['help'],
+            'impact' => (string) $this->impactLabel($item['impact']),
+            'pages' => (string) $item['pages'],
+            'elements' => (string) $item['elements'],
+            'help_url' => $item['help_url'],
+          ];
+        }
+      }
+      else {
+        $all_rules_url = $this->accessibilityUrl($project, $filters);
+        $occurrences = $this->issueRepository->occurrences($project, $rule, $status_filter, $impact_filter, 50);
+        foreach ($occurrences as $occurrence) {
+          $rows[] = [
+            'page_url' => $occurrence['page_url'],
+            'page_path' => $occurrence['page_path'],
+            'selector' => $occurrence['selector'],
+            'problem' => $occurrence['problem'],
+            'impact' => (string) $this->impactLabel($occurrence['impact']),
+            'status' => (string) $this->statusLabel($occurrence['status']),
+          ];
+        }
+        if ($occurrences === []) {
+          $empty = (string) $this->t('No issues match these filters.');
+        }
+        else {
+          // The first line of a summary is the rule's help text, the same for
+          // every issue of the rule: no extra query for the heading.
+          $help = $occurrences[0]['help'] === '' ? $rule : $occurrences[0]['help'];
+          $help_url = $occurrences[0]['help_url'];
+          $pager = ['#type' => 'pager'];
+        }
+      }
+      if ($rows === [] && $empty === NULL) {
+        $empty = (string) $this->t('No issues match these filters.');
+      }
+    }
+
+    $build = [
+      '#theme' => 'sitehealth_accessibility',
+      '#header' => $this->header($this->t('Accessibility'), $project),
+      '#view' => $rule === NULL ? 'rules' : 'elements',
+      '#rows' => $rows,
+      '#pager' => $pager,
+      '#empty' => $empty,
+      '#filters' => $groups,
+      '#help' => $help,
+      '#help_url' => $help_url,
+      '#all_rules_url' => $all_rules_url,
+      '#labels' => [
+        'filters' => (string) $this->t('Filters', [], ['context' => 'Accessibility issues']),
+        'caption' => (string) $this->t('Accessibility issues'),
+        'rule' => (string) $this->t('Rule', [], ['context' => 'Accessibility issues']),
+        'severity' => (string) $this->t('Severity', [], ['context' => 'Accessibility issues']),
+        'pages' => (string) $this->t('Pages', [], ['context' => 'Accessibility issues']),
+        'elements' => (string) $this->t('Elements', [], ['context' => 'Accessibility issues']),
+        'documentation' => (string) $this->t('Documentation', [], ['context' => 'Accessibility issues']),
+        'page' => (string) $this->t('Page', [], ['context' => 'Accessibility issues']),
+        'element' => (string) $this->t('Element', [], ['context' => 'Accessibility issues']),
+        'problem' => (string) $this->t('Problem', [], ['context' => 'Accessibility issues']),
+        'status' => (string) $this->t('Status', [], ['context' => 'Accessibility issues']),
+        'all_rules' => (string) $this->t('All rules'),
+      ],
+    ];
+    $build['#cache'] = [
+      'contexts' => $cacheability->getCacheContexts(),
+      'tags' => $cacheability->getCacheTags(),
+      'max-age' => $cacheability->getCacheMaxAge(),
+    ];
+    return $build;
   }
 
   /**
-   * The accessibility issues.
+   * Reads one filter value from the query, falling back to the default.
    *
-   * @return array<string, mixed>
-   *   A render array.
+   * An array value and a value outside the list are ignored: the default is
+   * used. `$request->query->get()` cannot be used here, it rejects arrays.
+   *
+   * @param \Symfony\Component\HttpFoundation\Request $request
+   *   The request.
+   * @param string $name
+   *   The query parameter.
+   * @param list<string> $values
+   *   The allowed values.
+   * @param string $default
+   *   The value when the parameter is missing or invalid.
    */
-  public function accessibility(Project $project): array {
-    return $this->page(
-      $this->t('Accessibility'),
-      $this->t('Accessibility issues, filterable by rule, severity and status, will appear here.'),
-      $project,
-    );
+  private function queryChoice(Request $request, string $name, array $values, string $default): string {
+    $value = $request->query->all()[$name] ?? NULL;
+    return is_string($value) && in_array($value, $values, TRUE) ? $value : $default;
+  }
+
+  /**
+   * Reads the rule of the element view, or NULL.
+   *
+   * A rule is a lowercase slug of at most 128 characters. Arrays and anything
+   * else are ignored without an error.
+   */
+  private function queryRule(Request $request): ?string {
+    $rule = $request->query->all()['rule'] ?? NULL;
+    return is_string($rule) && preg_match('/^[a-z0-9][a-z0-9-]{0,127}\z/', $rule) === 1 ? $rule : NULL;
+  }
+
+  /**
+   * Builds one group of filter links.
+   *
+   * @param \Drupal\sitehealth_core\Entity\Project $project
+   *   The project.
+   * @param string $group
+   *   The query parameter the group sets.
+   * @param list<string> $values
+   *   The allowed values, in display order.
+   * @param string $active
+   *   The current value.
+   * @param string $default
+   *   The value that is left out of the URL.
+   * @param array<string, string> $filters
+   *   The non-default filters of the current view, without the rule.
+   * @param string|null $rule
+   *   The rule of the element view, kept in the links, or NULL.
+   *
+   * @return list<array{label: string, url: string, active: bool}>
+   *   The links.
+   */
+  private function filterLinks(
+    Project $project,
+    string $group,
+    array $values,
+    string $active,
+    string $default,
+    array $filters,
+    ?string $rule,
+  ): array {
+    $items = [];
+    foreach ($values as $value) {
+      $query = $filters;
+      if ($value === $default) {
+        unset($query[$group]);
+      }
+      else {
+        $query[$group] = $value;
+      }
+      if ($rule !== NULL) {
+        $query['rule'] = $rule;
+      }
+      $items[] = [
+        'label' => (string) ($group === 'status' ? $this->statusLabel($value) : $this->severityLabel($value)),
+        'url' => $this->accessibilityUrl($project, $query),
+        'active' => $value === $active,
+      ];
+    }
+    return $items;
+  }
+
+  /**
+   * The URL of the accessibility screen with a query.
+   *
+   * @param \Drupal\sitehealth_core\Entity\Project $project
+   *   The project.
+   * @param array<string, string> $query
+   *   The query parameters.
+   */
+  private function accessibilityUrl(Project $project, array $query): string {
+    return Url::fromRoute('sitehealth_ui.accessibility', ['project' => $project->id()], ['query' => $query])->toString();
+  }
+
+  /**
+   * The translated label of an issue status.
+   */
+  private function statusLabel(string $status): TranslatableMarkup {
+    return match ($status) {
+      'open' => $this->t('Open', [], ['context' => 'Accessibility issues']),
+      'fixed' => $this->t('Fixed', [], ['context' => 'Accessibility issues']),
+      'gone' => $this->t('Gone', [], ['context' => 'Accessibility issues']),
+      default => $this->t('All', [], ['context' => 'Accessibility issues']),
+    };
+  }
+
+  /**
+   * The translated label of a severity filter.
+   */
+  private function severityLabel(string $severity): TranslatableMarkup {
+    return match ($severity) {
+      'critical' => $this->t('Critical', [], ['context' => 'Accessibility issues']),
+      'serious' => $this->t('Serious', [], ['context' => 'Accessibility issues']),
+      'moderate' => $this->t('Moderate', [], ['context' => 'Accessibility issues']),
+      'minor' => $this->t('Minor', [], ['context' => 'Accessibility issues']),
+      default => $this->t('All', [], ['context' => 'Accessibility issues']),
+    };
   }
 
   /**
@@ -334,20 +576,6 @@ final class AppPageController extends ControllerBase {
       'max-age' => $cacheability->getCacheMaxAge(),
     ];
     return $build;
-  }
-
-  /**
-   * The scan history.
-   *
-   * @return array<string, mixed>
-   *   A render array.
-   */
-  public function scans(Project $project): array {
-    return $this->page(
-      $this->t('Scan history'),
-      $this->t('All scan runs of this project will appear here.'),
-      $project,
-    );
   }
 
   /**
@@ -414,82 +642,6 @@ final class AppPageController extends ControllerBase {
     }
     $cacheability->addCacheableDependency($account);
     return (string) $account->getDisplayName();
-  }
-
-  /**
-   * Builds the page header component.
-   *
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
-   *   The <h1>.
-   * @param \Drupal\sitehealth_core\Entity\Project|null $project
-   *   The project the page belongs to: adds "Projects / name" to the
-   *   breadcrumb.
-   *
-   * @return array<string, mixed>
-   *   The render array.
-   */
-  private function header(TranslatableMarkup $title, ?Project $project = NULL): array {
-    $breadcrumbs = [];
-    if ($project !== NULL) {
-      $breadcrumbs = [
-        [
-          'label' => (string) $this->t('Projects'),
-          'url' => Url::fromRoute('entity.sitehealth_project.collection')->toString(),
-        ],
-        [
-          'label' => (string) $project->label(),
-          'url' => Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString(),
-        ],
-        ['label' => (string) $title],
-      ];
-    }
-    return [
-      '#type' => 'component',
-      '#component' => 'sitehealth:page-header',
-      '#props' => [
-        'title' => (string) $title,
-        'breadcrumbs' => $breadcrumbs,
-        'breadcrumb_label' => (string) $this->t('Breadcrumb'),
-      ],
-    ];
-  }
-
-  /**
-   * Builds a placeholder page of a project.
-   *
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $title
-   *   The <h1>.
-   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $description
-   *   What the page will show.
-   * @param \Drupal\sitehealth_core\Entity\Project $project
-   *   The project.
-   *
-   * @return array<string, mixed>
-   *   A render array.
-   */
-  private function page(TranslatableMarkup $title, TranslatableMarkup $description, Project $project): array {
-    $build = [
-      'header' => $this->header($title, $project),
-      'empty' => [
-        '#type' => 'component',
-        '#component' => 'sitehealth:empty-state',
-        '#props' => [
-          'title' => (string) $this->t('Coming soon'),
-          'description' => (string) $description,
-        ],
-      ],
-    ];
-    // The breadcrumb and the page title show the project's name: a rename
-    // must invalidate this page (access results of administrators do not carry
-    // the project's tags).
-    $cacheability = CacheableMetadata::createFromObject($project)
-      ->addCacheContexts(['languages:language_interface', 'route']);
-    $build['#cache'] = [
-      'contexts' => $cacheability->getCacheContexts(),
-      'tags' => $cacheability->getCacheTags(),
-      'max-age' => $cacheability->getCacheMaxAge(),
-    ];
-    return $build;
   }
 
 }

@@ -56,7 +56,8 @@ copies.
 - **Active item.** The island follows `location.pathname` through
   `htmx:pushedIntoHistory`, `htmx:historyRestore` and `popstate`; the server
   only renders the initial state. Project hrefs contain `__project__`, filled
-  in on the client.
+  in on the client. An item with `prefix` is also active for every path below
+  its href (the page detail under Pages).
 - **Toasts.** `components/toaster` (outside `<main>`) shows
   `[data-drupal-messages]` as sonner toasts, on load and whenever htmx or
   `Drupal.Message` adds some; `templates/misc/status-messages.html.twig` marks

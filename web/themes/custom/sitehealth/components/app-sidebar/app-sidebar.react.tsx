@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { toggleColorMode, useIsDark } from '../../lib/color-mode'
+import { isActive, withProject } from '../../lib/nav-active'
 import { ICONS } from '../../lib/nav-icons'
 import { NavLink, useNavigatingMenu } from '../../lib/nav-link'
 import { Avatar, AvatarFallback } from '../../ui/avatar'
@@ -46,6 +47,8 @@ interface NavItem {
   icon: string
   href: string
   aliases?: string[]
+  /** Also active for paths below href (the page detail below Pages). */
+  prefix?: boolean
   /** Whether htmx may swap the target into #main (false: normal page load). */
   boost?: boolean
 }
@@ -91,9 +94,6 @@ declare global {
     htmx?: { process: (element: Element) => void }
   }
 }
-
-// Placeholder for the project slug in hrefs, see SidebarNavigation::TOKEN.
-const TOKEN = '__project__'
 
 /**
  * Subscribes to one or more events and re-reads a value, so React follows
@@ -145,10 +145,6 @@ function usePathname(initial: string): string {
     () => location.pathname,
     initial,
   )
-}
-
-function withProject(template: string, slug: string): string {
-  return template.replace(TOKEN, encodeURIComponent(slug))
 }
 
 /** The slug in /{base}/{slug}/…, if it is a known project. */
@@ -280,8 +276,7 @@ function NavMenuItem({
 }) {
   const Icon = ICONS[item.icon] ?? CircleIcon
   const href = withProject(item.href, slug)
-  const active
-    = pathname === href || (item.aliases ?? []).some(alias => pathname === withProject(alias, slug))
+  const active = isActive(item, pathname, slug)
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.label}>

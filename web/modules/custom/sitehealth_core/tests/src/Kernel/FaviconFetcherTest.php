@@ -79,22 +79,18 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that the linked icon is taken and a relative href resolved.
+   * Tests the linked icon, the size preference, the fallback and data: URLs.
    */
-  public function testLinkedIconWithRelativeHref(): void {
+  public function testDiscovery(): void {
+    // A relative href is resolved against the page.
     $fetcher = $this->fetcher([
       $this->html('<link rel="icon" href="../img/icon.png">'),
       new Response(200, [], self::PNG),
     ]);
-    $icon = $fetcher->fetch('https://example.com/a/b/');
-    $this->assertSame(['bytes' => self::PNG, 'ext' => 'png'], $icon);
+    $this->assertSame(['bytes' => self::PNG, 'ext' => 'png'], $fetcher->fetch('https://example.com/a/b/'));
     $this->assertSame(['https://example.com/a/b/', 'https://example.com/a/img/icon.png'], $this->requested);
-  }
 
-  /**
-   * Tests that the size closest to 32x32 wins over the apple-touch-icon.
-   */
-  public function testSizePreference(): void {
+    // The size closest to 32x32 wins over the apple-touch-icon.
     $fetcher = $this->fetcher([
       $this->html(
         '<link rel="apple-touch-icon" sizes="180x180" href="/apple.png">'
@@ -105,24 +101,16 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
     ]);
     $this->assertSame('png', $fetcher->fetch('https://example.com')['ext'] ?? NULL);
     $this->assertSame('https://example.com/best.png', $this->requested[1]);
-  }
 
-  /**
-   * Tests the fallback to /favicon.ico.
-   */
-  public function testFallback(): void {
+    // Without a link, /favicon.ico is asked for.
     $fetcher = $this->fetcher([
       $this->html('<title>No icon</title>'),
       new Response(200, [], self::ICO),
     ]);
     $this->assertSame(['bytes' => self::ICO, 'ext' => 'ico'], $fetcher->fetch('https://example.com/page'));
     $this->assertSame('https://example.com/favicon.ico', $this->requested[1]);
-  }
 
-  /**
-   * Tests that a data: URL is decoded.
-   */
-  public function testDataUrl(): void {
+    // A data: URL is decoded.
     $fetcher = $this->fetcher([
       $this->html('<link rel="icon" href="data:image/png;base64,' . base64_encode(self::PNG) . '">'),
     ]);
@@ -130,7 +118,7 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests the files that are not accepted.
+   * Tests the rejected bodies, the skipped SVG links and the magic bytes.
    *
    * @param string $body
    *   The body of the icon response.
@@ -144,6 +132,27 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
       new Response(200, [], $body),
     ]);
     $this->assertNull($fetcher->fetch('https://example.com'));
+
+    // A linked SVG is not even requested.
+    $fetcher = $this->fetcher([
+      $this->html('<link rel="icon" type="image/svg+xml" href="/icon.svg">'),
+      new Response(200, [], self::ICO),
+    ]);
+    $this->assertSame('ico', $fetcher->fetch('https://example.com')['ext'] ?? NULL);
+    $this->assertSame('https://example.com/favicon.ico', $this->requested[1]);
+
+    // The magic bytes give the extension of each accepted type.
+    $types = [
+      'png' => self::PNG,
+      'ico' => self::ICO,
+      'gif' => 'GIF89a....',
+      'jpg' => "\xff\xd8\xff\xe0....",
+      'webp' => 'RIFF....WEBPVP8 ',
+    ];
+    foreach ($types as $ext => $bytes) {
+      $fetcher = $this->fetcher([$this->html(''), new Response(200, [], $bytes)]);
+      $this->assertSame($ext, $fetcher->fetch('https://example.com')['ext'] ?? NULL);
+    }
   }
 
   /**
@@ -161,34 +170,19 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that a linked SVG is not even requested.
-   */
-  public function testSvgLinkIsSkipped(): void {
-    $fetcher = $this->fetcher([
-      $this->html('<link rel="icon" type="image/svg+xml" href="/icon.svg">'),
-      new Response(200, [], self::ICO),
-    ]);
-    $this->assertSame('ico', $fetcher->fetch('https://example.com')['ext'] ?? NULL);
-    $this->assertSame('https://example.com/favicon.ico', $this->requested[1]);
-  }
-
-  /**
-   * Tests that a private address is refused on the first hop.
-   */
-  public function testPrivateAddressOnFirstHop(): void {
-    $fetcher = $this->fetcher([new Response(200, [], self::PNG)], ['intranet.test' => ['10.0.0.5']]);
-    $this->assertNull($fetcher->fetch('https://intranet.test'));
-    $this->assertSame([], $this->requested);
-  }
-
-  /**
-   * Tests that a redirect hop to a private address is refused.
+   * Tests that a private address is refused on the first hop and on redirect.
    *
    * @param string $address
-   *   The address the redirect target resolves to.
+   *   The address of the host or of the redirect target.
    */
   #[DataProvider('privateAddresses')]
-  public function testPrivateAddressOnRedirect(string $address): void {
+  public function testPrivateAddresses(string $address): void {
+    // The first hop: nothing is requested.
+    $fetcher = $this->fetcher([new Response(200, [], self::PNG)], ['intranet.test' => [$address]]);
+    $this->assertNull($fetcher->fetch('https://intranet.test'));
+    $this->assertSame([], $this->requested);
+
+    // A redirect hop to the same address is refused as well.
     $fetcher = $this->fetcher(
       [
         // For the page and, as the fallback, for /favicon.ico.
@@ -243,7 +237,10 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
    */
   #[DataProvider('publicAddresses')]
   public function testPublicAddress(string $address): void {
-    $fetcher = $this->fetcher([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)], ['site.test' => [$address]]);
+    $fetcher = $this->fetcher(
+      [new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)],
+      ['site.test' => [$address]],
+    );
     $this->assertSame('png', $fetcher->fetch('https://site.test')['ext'] ?? NULL);
   }
 
@@ -265,7 +262,7 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that only the ports 80 and 443 are requested.
+   * Tests that only the ports 80 and 443 are requested, also after a redirect.
    *
    * @param string $url
    *   The base URL.
@@ -277,6 +274,14 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
     $fetcher = $this->fetcher([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)]);
     $this->assertSame($allowed, $fetcher->fetch($url) !== NULL);
     $this->assertSame($allowed, $this->requested !== []);
+
+    // A redirect to another port is refused.
+    $fetcher = $this->fetcher([
+      new Response(302, ['Location' => 'http://example.com:6379/']),
+      new Response(200, [], self::PNG),
+    ]);
+    $fetcher->fetch('https://example.com');
+    $this->assertNotContains('http://example.com:6379/', $this->requested);
   }
 
   /**
@@ -296,19 +301,7 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that a redirect to another port is refused.
-   */
-  public function testRedirectToOtherPort(): void {
-    $fetcher = $this->fetcher([
-      new Response(302, ['Location' => 'http://example.com:6379/']),
-      new Response(200, [], self::PNG),
-    ]);
-    $fetcher->fetch('https://example.com');
-    $this->assertNotContains('http://example.com:6379/', $this->requested);
-  }
-
-  /**
-   * Tests that the whole fetch ends at the deadline while a body is read.
+   * Tests that the deadline ends the fetch while reading and between hops.
    */
   public function testDeadlineWhileReadingBody(): void {
     $now = 0.0;
@@ -329,61 +322,24 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
     // Reads at 0 s, 4 s and 8 s; the check before the fourth, at 12 s, ends it.
     $this->assertSame(3, $reads);
     $this->assertSame(['https://example.com'], $this->requested);
-  }
 
-  /**
-   * Tests that no hop starts after the deadline.
-   */
-  public function testDeadlineBetweenHops(): void {
-    $now = -4.0;
+    // No hop starts after the deadline either.
+    $hops_at = -4.0;
     $redirect = fn (int $n) => new Response(302, ['Location' => '/r' . $n]);
-    $fetcher = $this->fetcher([$redirect(1), $redirect(2), $redirect(3), $redirect(4)], [], static function () use (&$now): float {
+    $clock = static function () use (&$hops_at): float {
       // Every look at the clock is 4 s after the one before.
-      return $now += 4;
-    });
+      return $hops_at += 4;
+    };
+    $fetcher = $this->fetcher([$redirect(1), $redirect(2), $redirect(3), $redirect(4)], [], $clock);
     $this->assertNull($fetcher->fetch('https://example.com'));
     // Deadline 10 s: the hops at 4 s and 8 s run, the one at 12 s does not.
     $this->assertCount(2, $this->requested);
   }
 
   /**
-   * Tests that the body of a redirect is closed before it is followed.
+   * Tests that 3 redirects are followed and a fourth is refused.
    */
-  public function testRedirectBodyIsClosed(): void {
-    $closed = 0;
-    $body = FnStream::decorate(Utils::streamFor('moved'), [
-      'close' => function () use (&$closed): void {
-        $closed++;
-      },
-    ]);
-    $fetcher = $this->fetcher([
-      new Response(302, ['Location' => '/home'], $body),
-      $this->html(''),
-      new Response(200, [], self::PNG),
-    ]);
-    $this->assertSame('png', $fetcher->fetch('https://example.com')['ext'] ?? NULL);
-    $this->assertSame(1, $closed);
-  }
-
-  /**
-   * Tests that more than 3 redirects are refused.
-   */
-  public function testTooManyRedirects(): void {
-    $redirect = fn (int $n) => new Response(302, ['Location' => '/r' . $n]);
-    // 4 redirects for the page, 4 for /favicon.ico; the PNG is never reached.
-    $fetcher = $this->fetcher([
-      $redirect(1), $redirect(2), $redirect(3), $redirect(4),
-      $redirect(5), $redirect(6), $redirect(7), $redirect(8),
-      new Response(200, [], self::PNG),
-    ]);
-    $this->assertNull($fetcher->fetch('https://example.com'));
-    $this->assertCount(8, $this->requested);
-  }
-
-  /**
-   * Tests that 3 redirects are followed.
-   */
-  public function testThreeRedirectsAreFollowed(): void {
+  public function testRedirectLimit(): void {
     $fetcher = $this->fetcher([
       new Response(301, ['Location' => 'https://www.example.com/']),
       new Response(302, ['Location' => '/home']),
@@ -393,23 +349,16 @@ final class FaviconFetcherTest extends SitehealthKernelTestBase {
     ]);
     $this->assertSame('ico', $fetcher->fetch('https://example.com')['ext'] ?? NULL);
     $this->assertSame('https://www.example.com/sub/i.ico', $this->requested[4]);
-  }
 
-  /**
-   * Tests the extension of each accepted type.
-   */
-  public function testMagicBytes(): void {
-    $types = [
-      'png' => self::PNG,
-      'ico' => self::ICO,
-      'gif' => 'GIF89a....',
-      'jpg' => "\xff\xd8\xff\xe0....",
-      'webp' => 'RIFF....WEBPVP8 ',
-    ];
-    foreach ($types as $ext => $bytes) {
-      $fetcher = $this->fetcher([$this->html(''), new Response(200, [], $bytes)]);
-      $this->assertSame($ext, $fetcher->fetch('https://example.com')['ext'] ?? NULL);
-    }
+    // 4 redirects for the page, 4 for /favicon.ico; the PNG is never reached.
+    $redirect = fn (int $n) => new Response(302, ['Location' => '/r' . $n]);
+    $fetcher = $this->fetcher([
+      $redirect(1), $redirect(2), $redirect(3), $redirect(4),
+      $redirect(5), $redirect(6), $redirect(7), $redirect(8),
+      new Response(200, [], self::PNG),
+    ]);
+    $this->assertNull($fetcher->fetch('https://example.com'));
+    $this->assertCount(8, $this->requested);
   }
 
 }

@@ -32,7 +32,7 @@ final class LiveCookieSubscriberTest extends LiveKernelTestBase {
   }
 
   /**
-   * Both dashboard routes get the cookie with all its attributes.
+   * Both dashboard routes get the cookie, also from Dynamic Page Cache.
    */
   public function testCookieOnBothRoutes(): void {
     $this->configureLive();
@@ -49,14 +49,8 @@ final class LiveCookieSubscriberTest extends LiveKernelTestBase {
       $this->assertLessThanOrEqual(time() + 901, $cookie->getExpiresTime());
       $this->assertCount(3, explode('.', (string) $cookie->getValue()));
     }
-  }
 
-  /**
-   * A dashboard served from Dynamic Page Cache gets the cookie too.
-   */
-  public function testCachedResponse(): void {
-    $this->configureLive();
-    $project = $this->createProject();
+    // A dashboard served from Dynamic Page Cache gets the cookie too.
     $response = $this->respond('sitehealth_ui.dashboard', $project, 200, ['X-Drupal-Dynamic-Cache' => 'HIT']);
     $this->assertNotNull($this->cookie($response));
   }

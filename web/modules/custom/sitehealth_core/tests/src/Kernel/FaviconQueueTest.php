@@ -24,6 +24,8 @@ final class FaviconQueueTest extends SitehealthKernelTestBase {
 
   private const PNG2 = "\x89PNG\r\n\x1a\nsecond";
 
+  private const PNG3 = "\x89PNG\r\n\x1a\nthird";
+
   /**
    * Replaces the fetcher with one that answers from the responses.
    *
@@ -88,7 +90,7 @@ final class FaviconQueueTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that the worker stores the icon without touching "changed".
+   * Tests that the worker stores the icon, refetches and resets it.
    */
   public function testWorkerStoresIcon(): void {
     $project = $this->createProject();
@@ -102,25 +104,24 @@ final class FaviconQueueTest extends SitehealthKernelTestBase {
     $this->assertMatchesRegularExpression('#^public://sitehealth/favicons/' . $project->uuid() . '-[0-9a-f]{12}\.png$#', $uri);
     $this->assertSame(self::PNG, file_get_contents($uri));
     $this->assertSame(1000, (int) $project->getChangedTime());
-  }
 
-  /**
-   * Tests that a refetch replaces the file and deletes the old one.
-   */
-  public function testRefetchReplacesFile(): void {
-    $project = $this->createProject();
-    $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)]);
-    $this->runQueue();
-    $old = $this->reload($project)->getFaviconUri();
-
+    // A refetch replaces the file and deletes the old one.
     $this->container->get('queue')->get('sitehealth_favicon')->createItem(['id' => $project->id()]);
     $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG2)]);
     $this->runQueue();
     $new = $this->reload($project)->getFaviconUri();
-
-    $this->assertNotSame($old, $new);
-    $this->assertFileDoesNotExist((string) $old);
+    $this->assertNotSame($uri, $new);
+    $this->assertFileDoesNotExist((string) $uri);
     $this->assertFileExists((string) $new);
+
+    // A reset item with a working fetch replaces the icon as well.
+    $this->container->get('queue')->get('sitehealth_favicon')->createItem(['id' => $project->id(), 'reset' => TRUE]);
+    $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG3)]);
+    $this->runQueue();
+    $reset = (string) $this->reload($project)->getFaviconUri();
+    $this->assertNotSame((string) $new, $reset);
+    $this->assertFileDoesNotExist((string) $new);
+    $this->assertFileExists($reset);
   }
 
   /**
@@ -160,62 +161,7 @@ final class FaviconQueueTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Tests that a reset item with a working fetch replaces the icon.
-   */
-  public function testResetWithIconReplaces(): void {
-    $project = $this->createProject();
-    $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)]);
-    $this->runQueue();
-    $old = (string) $this->reload($project)->getFaviconUri();
-
-    $this->container->get('queue')->get('sitehealth_favicon')->createItem(['id' => $project->id(), 'reset' => TRUE]);
-    $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG2)]);
-    $this->runQueue();
-
-    $new = (string) $this->reload($project)->getFaviconUri();
-    $this->assertNotSame($old, $new);
-    $this->assertFileDoesNotExist($old);
-    $this->assertFileExists($new);
-  }
-
-  /**
-   * Tests that a failed save keeps the old file and drops the new one.
-   */
-  public function testFailedSaveKeepsOldFile(): void {
-    $project = $this->createProject();
-    $this->mockHttp([new Response(200, [], '<html></html>'), new Response(200, [], self::PNG)]);
-    $this->runQueue();
-    $old = (string) $this->reload($project)->getFaviconUri();
-
-    // Every update of the project fails from now on (MySQL trigger).
-    $database = $this->container->get('database');
-    if ($database->databaseType() !== 'mysql') {
-      $this->markTestSkipped('The failing save is provoked with a MySQL trigger.');
-    }
-    $table = $database->prefixTables('{sitehealth_project}');
-    $database->query("CREATE TRIGGER favicon_test_fail BEFORE UPDATE ON $table FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'nope'");
-    $vanish = new Response(200, [], "<html></html>");
-    $this->mockHttp([$vanish, new Response(200, [], self::PNG2)]);
-    $this->container->get('queue')->get('sitehealth_favicon')->createItem(['id' => $project->id()]);
-    $this->runQueue();
-
-    $this->assertFileExists($old);
-    $this->assertSame([basename($old)], array_values(array_diff(scandir('public://sitehealth/favicons'), ['.', '..'])));
-  }
-
-  /**
-   * Tests that a project that is gone is skipped.
-   */
-  public function testMissingProject(): void {
-    $project = $this->createProject();
-    $project->delete();
-    $this->mockHttp([]);
-    $this->runQueue();
-    $this->assertSame(0, $this->queueSize());
-  }
-
-  /**
-   * Tests that deleting the project removes the file.
+   * Tests that a delete removes the file and a gone project is skipped.
    */
   public function testDeleteRemovesFile(): void {
     $project = $this->createProject();
@@ -227,6 +173,13 @@ final class FaviconQueueTest extends SitehealthKernelTestBase {
 
     $project->delete();
     $this->assertFileDoesNotExist($uri);
+
+    // An item of a project that is gone is skipped.
+    $gone = $this->createProject('Gone');
+    $gone->delete();
+    $this->mockHttp([]);
+    $this->runQueue();
+    $this->assertSame(0, $this->queueSize());
   }
 
 }

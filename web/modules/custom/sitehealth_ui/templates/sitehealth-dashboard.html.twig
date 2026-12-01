@@ -10,6 +10,7 @@
  *   error and, when they exist, its aggregates, or NULL.
  * - crawled: The newest crawled run's date, broken link count and the URL of
  *   the links page, or NULL.
+ * - issues_url: The URL of the accessibility screen (open-issues link), or NULL.
  * - active: Whether the newest run is queued or running.
  * - live_url: The Mercure endpoint of the project, or NULL without the hub.
  * - live_active: Whether the shown run is queued or running.
@@ -102,7 +103,7 @@
           </div>
           <div>
             <dt class="text-muted-foreground">{{ labels.issues_open }}</dt>
-            <dd class="tabular-nums">{{ latest.issues_open }}</dd>
+            <dd class="tabular-nums">{% if issues_url %}<a href="{{ issues_url }}" class="font-medium underline-offset-4 hover:underline focus-visible:underline">{{ latest.issues_open }}</a>{% else %}{{ latest.issues_open }}{% endif %}</dd>
           </div>
           <div>
             <dt class="text-muted-foreground">{{ labels.issues_new }}</dt>

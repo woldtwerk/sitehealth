@@ -9,6 +9,7 @@ use Drupal\Core\Render\Markup;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Entity\ScanRun;
 use Drupal\sitehealth_core\Scan\AuditResultStore;
+use Drupal\sitehealth_core\Scan\IssueRepository;
 use Drupal\sitehealth_core\Scan\JobQueue;
 use Drupal\sitehealth_core\Scan\ScanEvents;
 use Drupal\sitehealth_core\Scan\ScanRepository;
@@ -26,9 +27,10 @@ use PHPUnit\Framework\Attributes\Group;
 final class DashboardLiveTest extends LiveKernelTestBase {
 
   /**
-   * Without the hub the markup and the manual refresh link stay as before.
+   * The dashboard markup without and with the Mercure hub.
    */
-  public function testUnconfiguredMarkup(): void {
+  public function testConfiguredMarkup(): void {
+    // Without the hub the markup and the manual refresh link stay as before.
     $html = $this->renderDashboard(FALSE);
     $this->assertStringNotContainsString('data-sitehealth-live', $html);
     $this->assertStringNotContainsString('hx-get=', $html);
@@ -36,12 +38,7 @@ final class DashboardLiveTest extends LiveKernelTestBase {
     $this->assertStringContainsString('A scan is currently active. This page does not update by itself.', $html);
     $this->assertStringContainsString('href="/projects/1/dashboard"', $html);
     $this->assertStringContainsString('Refresh status', $html);
-  }
 
-  /**
-   * With the hub the wrapper, the trigger, the banner and the progress row.
-   */
-  public function testConfiguredMarkup(): void {
     $html = $this->renderDashboard(TRUE);
     $this->assertStringContainsString('data-sitehealth-live="/.well-known/mercure?match=%2Fprojects%2F1%2Fscan"', $html);
     $this->assertStringContainsString('data-sitehealth-live-active="1"', $html);
@@ -194,6 +191,7 @@ final class DashboardLiveTest extends LiveKernelTestBase {
     return new AppPageController(
       $this->container->get(ProjectProviderInterface::class),
       $this->container->get(ScanRepository::class),
+      $this->container->get(IssueRepository::class),
       $this->container->get('form_builder'),
       $this->container->get('date.formatter'),
       $this->container->get(ScanEvents::class),

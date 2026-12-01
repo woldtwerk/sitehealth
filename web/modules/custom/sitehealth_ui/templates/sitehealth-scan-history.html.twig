@@ -1,0 +1,71 @@
+{#
+/**
+ * @file
+ * The scan history of a project: every run, newest first.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - rows: Created, status (with the error of a failed run), trigger and who
+ *   triggered it, page counts, the four scores with their delta to the
+ *   previous completed run, and the issue counts.
+ * - pager: The core pager render array, or NULL.
+ * - empty: The translated empty state, or NULL.
+ * - labels: Translated strings.
+ *
+ * A run without aggregates shows "—" for its scores and counts. The delta is
+ * text with a sign, never colour alone. Errors come from a scan: Twig escapes
+ * them, no |raw.
+ */
+#}
+{{ header }}
+{% if empty %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ empty }}</p>
+{% else %}
+  <div class="mt-4 overflow-x-auto rounded-md border">
+    <table class="w-full text-sm">
+      <caption class="sr-only">{{ labels.caption }}</caption>
+      <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+        <tr>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.created }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.status }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.trigger }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.pages_ok }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.pages_failed }}</th>
+          {% for key, label in labels.metrics %}
+            <th scope="col" class="px-4 py-2 font-medium">{{ label }}</th>
+          {% endfor %}
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.issues_open }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.issues_new }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.issues_fixed }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        {% for row in rows %}
+          <tr class="hover:bg-muted/30">
+            <th scope="row" class="px-4 py-2 text-left font-medium tabular-nums">{{ row.created }}</th>
+            <td class="px-4 py-2">
+              {{ row.status }}
+              {% if row.error %}<span class="block text-destructive">{{ row.error }}</span>{% endif %}
+            </td>
+            <td class="px-4 py-2">
+              {{ row.trigger }}
+              {% if row.triggered_by %}<span class="block text-muted-foreground">{{ labels.triggered_by }} {{ row.triggered_by }}</span>{% endif %}
+            </td>
+            <td class="px-4 py-2 tabular-nums">{{ row.pages_ok }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.pages_failed }}</td>
+            {% for key, label in labels.metrics %}
+              <td class="px-4 py-2 tabular-nums">
+                {{ row.scores[key].value }}
+                {% if row.scores[key].delta %}<span class="ml-1 text-muted-foreground">{{ row.scores[key].delta }}</span>{% endif %}
+              </td>
+            {% endfor %}
+            <td class="px-4 py-2 tabular-nums">{{ row.issues_open }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.issues_new }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.issues_fixed }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="drupal-admin">{{ pager }}</div>
+{% endif %}

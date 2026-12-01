@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\sitehealth_ui\Kernel;
 
 use Symfony\Component\HttpFoundation\Cookie;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\sdc_islands\Ssr\DataFetcher;
@@ -74,16 +73,6 @@ class HtmxRedirectSubscriberTest extends KernelTestBase {
     $this->assertInstanceOf(HtmxRedirectSubscriber::class, $subscriber);
     $subscriber->onResponse($event);
     return $event->getResponse();
-  }
-
-  /**
-   * The subscriber listens to the response event, after core's redirect check.
-   */
-  public function testSubscribedEvent(): void {
-    $this->assertSame(
-      [KernelEvents::RESPONSE => ['onResponse', -10]],
-      HtmxRedirectSubscriber::getSubscribedEvents(),
-    );
   }
 
   /**

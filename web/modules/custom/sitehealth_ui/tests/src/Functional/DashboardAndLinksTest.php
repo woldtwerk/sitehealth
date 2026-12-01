@@ -236,17 +236,6 @@ final class DashboardAndLinksTest extends BrowserTestBase {
   }
 
   /**
-   * Screens of a project are for its members only.
-   */
-  public function testNonMemberGets403(): void {
-    $this->drupalLogin($this->drupalCreateUser(['access sitehealth']));
-    foreach (['dashboard', 'links'] as $section) {
-      $this->drupalGet('/projects/' . $this->project->id() . '/' . $section);
-      $this->assertSession()->statusCodeEquals(403);
-    }
-  }
-
-  /**
    * A form loaded before another scan was started leads to a message.
    */
   public function testStaleFormShowsError(): void {

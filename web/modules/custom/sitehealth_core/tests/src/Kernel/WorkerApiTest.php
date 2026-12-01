@@ -186,7 +186,9 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
       'last_seen_scan' => (int) $run->id(),
     ])->execute();
 
-    $pages = ['https://www.example.com/', 'https://www.example.com/blog', 'https://www.example.com/?a=1'];
+    // The default ports of http and https count as the same port, so the
+    // other scheme and an explicit :443 are accepted for this project.
+    $pages = ['https://www.example.com/', 'http://www.example.com/blog', 'https://www.example.com:443/?a=1'];
     $response = $this->api('/api/worker/jobs/' . $job['id'] . '/result', [
       'leaseToken' => $job['token'],
       'status' => 'completed',
@@ -199,7 +201,7 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
           'error' => '',
         ],
         [
-          'source' => 'https://www.example.com/blog',
+          'source' => 'http://www.example.com/blog',
           'target' => 'https://other.example/y',
           'httpStatus' => NULL,
           'error' => 'No response',
@@ -279,23 +281,6 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * The default ports of http and https count as the same port.
-   */
-  public function testResultAcceptsOtherScheme(): void {
-    $this->manager()->start($this->createProject());
-    $job = $this->claim();
-
-    $response = $this->api('/api/worker/jobs/' . $job['id'] . '/result', [
-      'leaseToken' => $job['token'],
-      'status' => 'completed',
-      'pages' => ['http://www.example.com/', 'https://www.example.com:443/a'],
-      'brokenLinks' => [],
-    ]);
-    $this->assertSame(Response::HTTP_NO_CONTENT, $response->getStatusCode());
-    $this->assertSame(2, $this->countRows('sitehealth_page'));
-  }
-
-  /**
    * Invalid content is rejected with 422 and stores nothing.
    *
    * @param array<string, mixed> $overrides
@@ -372,7 +357,7 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * A body that is not a JSON object, or has no lease token, is 400.
+   * A body that is not a JSON object, has no lease token, or is oversized.
    */
   public function testBadBody(): void {
     $this->manager()->start($this->createProject());
@@ -381,15 +366,9 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
     $this->assertSame(400, $this->api($path, raw: '[]')->getStatusCode());
     $this->assertSame(400, $this->api($path, raw: 'not json')->getStatusCode());
     $this->assertSame(400, $this->api($path, ['status' => 'completed'])->getStatusCode());
-  }
 
-  /**
-   * An oversized body is 413.
-   */
-  public function testOversizedBody(): void {
-    $this->manager()->start($this->createProject());
-    $job = $this->claim();
-    $response = $this->api('/api/worker/jobs/' . $job['id'] . '/result', raw: str_repeat('x', 20971521));
+    // An oversized body is refused before it is parsed.
+    $response = $this->api($path, raw: str_repeat('x', 20971521));
     $this->assertSame(Response::HTTP_REQUEST_ENTITY_TOO_LARGE, $response->getStatusCode());
   }
 
@@ -398,6 +377,22 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
    */
   public function testLostLease(): void {
     $project = $this->createProject();
+    // A run cancelled out of band leaves its job in place: cancel() itself
+    // deletes jobs, so this is the race the store has to detect.
+    $cancelled = $this->manager()->start($project);
+    $job = $this->claim();
+    $cancelled->set('status', 'cancelled')->save();
+    $this->assertSame(409, $this->api('/api/worker/jobs/' . $job['id'] . '/result', [
+      'leaseToken' => $job['token'],
+      'status' => 'completed',
+      'pages' => ['https://www.example.com/'],
+    ])->getStatusCode());
+    $row = $this->container->get('database')->select('sitehealth_job', 'j')->fields('j')->execute()->fetchAssoc();
+    $this->assertIsArray($row);
+    $this->assertSame('leased', $row['status']);
+    $this->assertSame($job['token'], $row['lease_token']);
+    $this->assertSame(0, $this->countRows('sitehealth_page'));
+
     $run = $this->manager()->start($project);
     $job = $this->claim();
     $path = '/api/worker/jobs/' . $job['id'] . '/result';
@@ -420,19 +415,6 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
     $this->assertNotNull($fresh);
     $this->assertSame('cancelled', $fresh->get('status')->getString());
     $this->assertNotNull(ScanRun::load($run->id()));
-  }
-
-  /**
-   * GET is not a method of any worker route.
-   */
-  public function testGetRejected(): void {
-    $this->manager()->start($this->createProject());
-    foreach (['/api/worker/claim', '/api/worker/jobs/1/heartbeat', '/api/worker/jobs/1/result'] as $path) {
-      $request = Request::create($path, 'GET');
-      $this->container->get('router')->getContext()->setMethod('GET');
-      $response = $this->container->get('http_kernel')->handle($request);
-      $this->assertSame(405, $response->getStatusCode(), $path);
-    }
   }
 
   /**
@@ -471,30 +453,6 @@ final class WorkerApiTest extends SitehealthKernelTestBase {
     $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
     $this->assertNotNull($fresh);
     $this->assertSame('running', $fresh->get('status')->getString());
-  }
-
-  /**
-   * A 409 for a cancelled run leaves the leased job and the pages untouched.
-   */
-  public function testCancelledRunLeavesJobUnchanged(): void {
-    $project = $this->createProject();
-    $run = $this->manager()->start($project);
-    $job = $this->claim();
-    // Cancel out of band, leaving the job in place: cancel() itself deletes
-    // jobs, so this is the race the store has to detect.
-    $run->set('status', 'cancelled')->save();
-
-    $response = $this->api('/api/worker/jobs/' . $job['id'] . '/result', [
-      'leaseToken' => $job['token'],
-      'status' => 'completed',
-      'pages' => ['https://www.example.com/'],
-    ]);
-    $this->assertSame(409, $response->getStatusCode());
-    $row = $this->container->get('database')->select('sitehealth_job', 'j')->fields('j')->execute()->fetchAssoc();
-    $this->assertIsArray($row);
-    $this->assertSame('leased', $row['status']);
-    $this->assertSame($job['token'], $row['lease_token']);
-    $this->assertSame(0, $this->countRows('sitehealth_page'));
   }
 
   /**

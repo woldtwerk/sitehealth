@@ -127,31 +127,24 @@ final class ScanEventTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * A rolled back transaction publishes nothing.
+   * Inside a transaction the event waits for the commit; a rollback drops it.
    */
   public function testRollbackPublishesNothing(): void {
     $project = $this->createProject();
     $database = $this->container->get('database');
     $transaction = $database->startTransaction();
-    ScanRun::create(['project' => $project->id()])->save();
-    $this->assertSame([], $this->publisher->events);
-    $transaction->rollBack();
-    $this->assertSame([], $this->publisher->events);
-  }
-
-  /**
-   * Inside a transaction the event waits for the commit.
-   */
-  public function testPublishesAfterCommit(): void {
-    $project = $this->createProject();
-    $database = $this->container->get('database');
-    $transaction = $database->startTransaction();
-    $run = ScanRun::create(['project' => $project->id(), 'status' => 'running']);
-    $run->save();
+    ScanRun::create(['project' => $project->id(), 'status' => 'running'])->save();
     $this->assertSame([], $this->publisher->events);
     unset($transaction);
     $this->assertCount(1, $this->publisher->events);
     $this->assertSame(ScanEvents::TYPE_PROGRESS, $this->publisher->events[0]['type']);
+
+    $this->publisher->events = [];
+    $transaction = $database->startTransaction();
+    ScanRun::create(['project' => $project->id()])->save();
+    $this->assertSame([], $this->publisher->events);
+    $transaction->rollBack();
+    $this->assertSame([], $this->publisher->events);
   }
 
   /**

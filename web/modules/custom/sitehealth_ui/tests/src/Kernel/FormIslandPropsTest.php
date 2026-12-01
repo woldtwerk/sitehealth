@@ -137,7 +137,7 @@ class FormIslandPropsTest extends KernelTestBase {
   }
 
   /**
-   * Fields, kinds, names, limits, defaults and the hidden inputs.
+   * Fields, kinds and limits, the autocomplete URL and the hidden inputs.
    */
   public function testProps(): void {
     $props = FormIslandProps::fromForm($this->addForm());
@@ -195,6 +195,13 @@ class FormIslandPropsTest extends KernelTestBase {
     $this->assertFalse($members['required']);
     $this->assertSame('', $members['value']);
     $this->assertStringStartsWith('/entity_reference_autocomplete/user/default/', $members['autocompleteUrl']);
+    // The autocomplete URL is the one of system.entity_autocomplete.
+    $path = Url::fromRoute('system.entity_autocomplete', [
+      'target_type' => 'user',
+      'selection_handler' => 'default',
+      'selection_settings_key' => 'x',
+    ])->toString();
+    $this->assertSame(dirname($path), dirname($members['autocompleteUrl']));
 
     $limit = $fields['page_limit[0][value]'];
     $this->assertSame('500', $limit['value']);
@@ -224,8 +231,13 @@ class FormIslandPropsTest extends KernelTestBase {
 
   /**
    * The edit form: stored values, its action and the delete link.
+   *
+   * The add form has nothing to delete.
    */
   public function testEditProps(): void {
+    // The add form has nothing to delete.
+    $this->assertNull(FormIslandProps::fromForm($this->addForm())['delete']);
+
     [$project, $form] = $this->editForm();
     $props = $this->renderProps($form);
     $path = '/projects/' . $project->id();
@@ -251,13 +263,6 @@ class FormIslandPropsTest extends KernelTestBase {
   }
 
   /**
-   * The add form has nothing to delete.
-   */
-  public function testNoDeleteLinkOnAdd(): void {
-    $this->assertNull(FormIslandProps::fromForm($this->addForm())['delete']);
-  }
-
-  /**
    * The token placeholder of the form is replaced by a valid CSRF token.
    */
   public function testRenderedTokenIsValid(): void {
@@ -268,19 +273,6 @@ class FormIslandPropsTest extends KernelTestBase {
     // FormBuilder::renderFormTokenPlaceholder().
     $seed = 'form_token_placeholder_' . Crypt::hashBase64('sitehealth_project_add_form');
     $this->assertTrue($this->container->get('csrf_token')->validate($hidden['form_token'], $seed));
-  }
-
-  /**
-   * The autocomplete URL is the one of system.entity_autocomplete.
-   */
-  public function testAutocompleteUrl(): void {
-    $members = $this->fieldsByName(FormIslandProps::fromForm($this->addForm()))['members[target_id]'];
-    $path = Url::fromRoute('system.entity_autocomplete', [
-      'target_type' => 'user',
-      'selection_handler' => 'default',
-      'selection_settings_key' => 'x',
-    ])->toString();
-    $this->assertSame(dirname($path), dirname($members['autocompleteUrl']));
   }
 
   /**

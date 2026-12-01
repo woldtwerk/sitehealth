@@ -25,17 +25,19 @@ final class JobQueueLeaseTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * An expired lease is not requeued when its token changed after the SELECT.
+   * An expired lease is not requeued when its token or expiry changed.
    */
   public function testExpiryUsesSelectedToken(): void {
     $project = $this->createProject();
     $run = $this->createScanRun($project);
-    $job_id = $this->createJob((int) $run->id(), 'leased', 1, 'old-token', 500);
     $db = $this->container->get('database');
+
+    // A heartbeat or a re-claim between the SELECT and the UPDATE replaced the
+    // token of the lease.
+    $job_id = $this->createJob((int) $run->id(), 'leased', 1, 'old-token', 500);
     $calls = 0;
     $this->clock()->onRequestTime = static function () use (&$calls, $db, $job_id): void {
       if (++$calls === 2) {
-        // A heartbeat/re-claim between the SELECT and the UPDATE.
         $db->update('sitehealth_job')
           ->fields(['lease_token' => 'new-token', 'lease_expires' => 2000])
           ->condition('id', $job_id)
@@ -48,16 +50,10 @@ final class JobQueueLeaseTest extends SitehealthKernelTestBase {
     $this->assertSame('leased', $job['status']);
     $this->assertSame('new-token', $job['lease_token']);
     $this->assertSame(1, (int) $job['attempts']);
-  }
 
-  /**
-   * An expired lease is not requeued when a heartbeat renewed it meanwhile.
-   */
-  public function testExpiryChecksLeaseIsStillExpired(): void {
-    $project = $this->createProject();
-    $run = $this->createScanRun($project);
+    // A heartbeat kept the token but renewed the expiry between the SELECT and
+    // the UPDATE.
     $job_id = $this->createJob((int) $run->id(), 'leased', 1, 'token', 500);
-    $db = $this->container->get('database');
     $calls = 0;
     $this->clock()->onRequestTime = static function () use (&$calls, $db, $job_id): void {
       if (++$calls === 2) {

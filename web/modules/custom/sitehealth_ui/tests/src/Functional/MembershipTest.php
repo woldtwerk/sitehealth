@@ -44,6 +44,8 @@ class MembershipTest extends BrowserTestBase {
 
   /**
    * Member A sees A only and gets 403 on B; the administrator sees both.
+   *
+   * A user of the project without the permission sees nothing.
    */
   public function testMembersSeeOnlyTheirProjects(): void {
     $a = $this->drupalCreateUser(['access sitehealth']);
@@ -78,24 +80,20 @@ class MembershipTest extends BrowserTestBase {
       $this->drupalGet('/projects/' . $project->id() . '/dashboard');
       $this->assertSession()->statusCodeEquals(200);
     }
-  }
 
-  /**
-   * A member who lost the permission, or a user who is no member, sees nothing.
-   */
-  public function testNoPermissionNoProjects(): void {
-    $member = $this->drupalCreateUser();
-    $project = Project::create([
-      'name' => 'Project A',
-      'base_url' => 'https://a.example.com',
-      'members' => [$member->id()],
+    // A user of the project without "access sitehealth" sees nothing.
+    $no_permission = $this->drupalCreateUser();
+    $projectC = Project::create([
+      'name' => 'Project C',
+      'base_url' => 'https://c.example.com',
+      'members' => [$no_permission->id()],
     ]);
-    $project->save();
+    $projectC->save();
 
-    $this->drupalLogin($member);
+    $this->drupalLogin($no_permission);
     $this->drupalGet('/projects');
     $this->assertSession()->statusCodeEquals(403);
-    $this->drupalGet('/projects/' . $project->id() . '/dashboard');
+    $this->drupalGet('/projects/' . $projectC->id() . '/dashboard');
     $this->assertSession()->statusCodeEquals(403);
   }
 

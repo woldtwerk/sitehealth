@@ -1,5 +1,6 @@
 # Sidebar links. Icons are lucide names in `metadata.icon`; `metadata.aliases`
-# lists routes that also mark a link active.
+# lists routes that also mark a link active; `metadata.prefix` marks a link
+# active for every path below its href as well.
 #
 # Titles carry a translation context: "Pages" and "Administration" are also
 # msgids of shipped configuration (views, menu labels), which a translation
@@ -27,6 +28,9 @@ sitehealth_ui.menu.pages:
   weight: 10
   metadata:
     icon: file-text
+    # The page detail below /pages has a required page_id: no alias, the
+    # prefix marks this link active instead.
+    prefix: true
 
 sitehealth_ui.menu.accessibility:
   title: Accessibility

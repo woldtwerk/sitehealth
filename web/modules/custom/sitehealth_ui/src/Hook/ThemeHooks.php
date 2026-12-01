@@ -43,6 +43,7 @@ final class ThemeHooks {
           'no_scan' => FALSE,
           'latest' => NULL,
           'crawled' => NULL,
+          'issues_url' => NULL,
           'active' => FALSE,
           'live_url' => NULL,
           'live_active' => FALSE,
@@ -52,6 +53,21 @@ final class ThemeHooks {
           'labels' => [],
         ],
         'template' => 'sitehealth-dashboard',
+      ],
+      'sitehealth_accessibility' => [
+        'variables' => [
+          'header' => NULL,
+          'view' => 'rules',
+          'rows' => [],
+          'pager' => NULL,
+          'empty' => NULL,
+          'filters' => [],
+          'help' => NULL,
+          'help_url' => NULL,
+          'all_rules_url' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-accessibility',
       ],
       'sitehealth_links' => [
         'variables' => [
@@ -63,6 +79,42 @@ final class ThemeHooks {
           'labels' => [],
         ],
         'template' => 'sitehealth-links',
+      ],
+      'sitehealth_pages' => [
+        'variables' => [
+          'header' => NULL,
+          'scan_date' => NULL,
+          'headers' => [],
+          'rows' => [],
+          'pager' => NULL,
+          'empty' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-pages',
+      ],
+      'sitehealth_page' => [
+        'variables' => [
+          'header' => NULL,
+          'page' => NULL,
+          'results' => [],
+          'issues' => [],
+          'issues_pager' => NULL,
+          'issues_empty' => NULL,
+          'audits' => [],
+          'report_missing' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-page',
+      ],
+      'sitehealth_scan_history' => [
+        'variables' => [
+          'header' => NULL,
+          'rows' => [],
+          'pager' => NULL,
+          'empty' => NULL,
+          'labels' => [],
+        ],
+        'template' => 'sitehealth-scan-history',
       ],
     ];
   }

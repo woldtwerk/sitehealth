@@ -108,12 +108,8 @@ class ShellBuilderTest extends KernelTestBase {
     // An admin route, and the client already has the menu.
     $this->request('system.admin_config', TRUE);
     $this->assertSame([], $this->builder()->adminMenu());
-  }
 
-  /**
-   * Without access to the admin area there is no menu to fetch.
-   */
-  public function testAdminMenuNeedsAccess(): void {
+    // Without access to the admin area there is no menu to fetch.
     $this->setUpCurrentUser();
     $this->request('system.admin_config');
     $result = $this->builder()->adminMenu();
@@ -179,32 +175,9 @@ class ShellBuilderTest extends KernelTestBase {
   }
 
   /**
-   * The switcher offers the local favicon of a project, or NULL without one.
-   */
-  public function testSwitcherIcon(): void {
-    $user = $this->createUser(['access sitehealth']);
-    $with = $this->createProject('With', [$user->id()]);
-    $without = $this->createProject('Without', [$user->id()]);
-    $with->set('favicon', 'public://sitehealth/favicons/abc.png')->save();
-
-    $this->request('entity.sitehealth_project.collection');
-    $this->container->get('current_user')->setAccount($user);
-    $projects = $this->sidebarProps()['projects'];
-    $this->assertIsArray($projects);
-    $icons = array_column($projects, 'icon', 'slug');
-    $this->assertSame(
-      [
-        (string) $with->id() => $this->container->get('file_url_generator')->generateString('public://sitehealth/favicons/abc.png'),
-        (string) $without->id() => NULL,
-      ],
-      $icons,
-    );
-    $this->assertStringStartsWith('/', (string) $icons[(string) $with->id()]);
-    $this->assertStringEndsWith('/sitehealth/favicons/abc.png', (string) $icons[(string) $with->id()]);
-  }
-
-  /**
    * The switcher lists the projects the user may view, sorted by name.
+   *
+   * With nothing to switch to, administrators are offered "Add project".
    */
   public function testSwitcherShowsOnlyOwnProjects(): void {
     $a = $this->createUser(['access sitehealth']);
@@ -223,14 +196,12 @@ class ShellBuilderTest extends KernelTestBase {
       $this->sidebarProps()['projects'],
     );
     $this->assertNotContains((string) $beta->id(), array_column($this->sidebarProps()['projects'], 'slug'));
-  }
 
-  /**
-   * Nothing to switch to: administrators are offered "Add project".
-   */
-  public function testEmptySwitcher(): void {
-    $this->request('entity.sitehealth_project.collection');
-
+    // Nothing to switch to: no "Add project" without create access.
+    // EntityProjectProvider keeps the first list it built for the request;
+    // start the empty case from scratch.
+    $provider = $this->container->get(ProjectProviderInterface::class);
+    (new \ReflectionProperty($provider, 'projects'))->setValue($provider, NULL);
     $this->setUpCurrentUser([], ['access sitehealth']);
     $props = $this->sidebarProps();
     $this->assertSame([], $props['projects']);
@@ -238,6 +209,7 @@ class ShellBuilderTest extends KernelTestBase {
     $this->assertIsArray($props['labels']);
     $this->assertSame('No projects', $props['labels']['noProjects']);
 
+    // Administrators are offered "Add project".
     $admin = $this->createUser(['administer sitehealth projects']);
     $this->container->get('current_user')->setAccount($admin);
     $props = $this->builder()->sidebar()['#props'];

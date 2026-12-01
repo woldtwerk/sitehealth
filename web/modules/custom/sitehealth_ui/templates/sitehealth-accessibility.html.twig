@@ -1,0 +1,123 @@
+{#
+/**
+ * @file
+ * The accessibility issues of a project.
+ *
+ * Without `rule` in the query the screen lists one row per rule; with it, one
+ * row per element of that rule. Both views share the filter links.
+ *
+ * Available variables:
+ * - header: The page header component (breadcrumb and <h1>).
+ * - view: "rules" or "elements".
+ * - rows: The rule rows, or the element rows.
+ * - pager: The core pager render array, or NULL.
+ * - empty: The translated empty state, or NULL.
+ * - filters: The status and severity filter groups.
+ * - help: The rule's help text (element view), or NULL.
+ * - help_url: The rule's documentation URL (element view), or NULL.
+ * - all_rules_url: The link back to the rules view, or NULL.
+ * - labels: Translated strings.
+ *
+ * Selectors, summaries, URLs and help URLs come from a scanned site: Twig
+ * escapes them, no |raw. The filter groups are a nav with labelled lists; the
+ * active link carries aria-current and is underlined as well as coloured.
+ */
+#}
+{{ header }}
+{% if filters %}
+  <nav class="mt-4" aria-label="{{ labels.filters }}">
+    <div class="flex flex-wrap gap-x-8 gap-y-3">
+      {% for group in filters %}
+        <div>
+          <p id="sitehealth-filter-{{ loop.index }}" class="text-xs font-medium uppercase text-muted-foreground">{{ group.label }}</p>
+          <ul class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm" aria-labelledby="sitehealth-filter-{{ loop.index }}">
+            {% for item in group.items %}
+              <li>
+                <a href="{{ item.url }}"{% if item.active %} aria-current="true"{% endif %} class="{% if item.active %}font-semibold underline{% else %}underline-offset-4 hover:underline focus-visible:underline{% endif %}">{{ item.label }}</a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  </nav>
+{% endif %}
+{% if view == 'elements' %}
+  {% if all_rules_url %}
+    <p class="mt-4 text-sm"><a href="{{ all_rules_url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ labels.all_rules }}</a></p>
+  {% endif %}
+  {% if help %}
+    <div class="mt-2">
+      <h2 class="text-base font-medium">{{ help }}</h2>
+      {% if help_url %}
+        <a href="{{ help_url }}" target="_blank" rel="nofollow noopener noreferrer" class="text-sm underline-offset-4 hover:underline focus-visible:underline">{{ labels.documentation }}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+  {% if empty %}
+    <p class="mt-4 text-sm text-muted-foreground">{{ empty }}</p>
+  {% else %}
+    <div class="mt-4 overflow-x-auto rounded-md border">
+      <table class="w-full text-sm">
+        <caption class="sr-only">{{ labels.caption }}</caption>
+        <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th scope="col" class="px-4 py-2 font-medium">{{ labels.page }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ labels.element }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ labels.problem }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ labels.severity }}</th>
+            <th scope="col" class="px-4 py-2 font-medium">{{ labels.status }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          {% for row in rows %}
+            <tr class="hover:bg-muted/30">
+              <th scope="row" class="px-4 py-2 text-left font-medium">
+                <a href="{{ row.page_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline-offset-4 hover:underline focus-visible:underline">{{ row.page_path }}</a>
+              </th>
+              <td class="px-4 py-2 break-all"><code>{{ row.selector }}</code></td>
+              <td class="px-4 py-2 whitespace-pre-line">{{ row.problem }}</td>
+              <td class="px-4 py-2">{{ row.impact }}</td>
+              <td class="px-4 py-2">{{ row.status }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="drupal-admin">{{ pager }}</div>
+  {% endif %}
+{% elseif empty %}
+  <p class="mt-4 text-sm text-muted-foreground">{{ empty }}</p>
+{% else %}
+  <div class="mt-4 overflow-x-auto rounded-md border">
+    <table class="w-full text-sm">
+      <caption class="sr-only">{{ labels.caption }}</caption>
+      <thead class="border-b bg-muted/50 text-left text-muted-foreground">
+        <tr>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.rule }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.severity }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.pages }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.elements }}</th>
+          <th scope="col" class="px-4 py-2 font-medium">{{ labels.documentation }}</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        {% for row in rows %}
+          <tr class="hover:bg-muted/30">
+            <th scope="row" class="px-4 py-2 text-left font-medium">
+              <a href="{{ row.url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ row.help }}</a>
+            </th>
+            <td class="px-4 py-2">{{ row.impact }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.pages }}</td>
+            <td class="px-4 py-2 tabular-nums">{{ row.elements }}</td>
+            <td class="px-4 py-2">
+              {% if row.help_url %}
+                <a href="{{ row.help_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline-offset-4 hover:underline focus-visible:underline">{{ labels.documentation }}</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}

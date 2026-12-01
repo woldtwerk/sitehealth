@@ -280,16 +280,28 @@ final class AuditResultTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * A stale token, a cancelled run and a wrong job type stay conflicts.
+   * A stale token, a cancelled run, a wrong job type and a repeated upload.
    */
   public function testConflicts(): void {
     [, $run] = $this->prepare(2);
     $job = $this->claim();
     $path = '/api/worker/jobs/' . $job['id'] . '/result';
-    $body = $this->auditBody();
+    $body = $this->auditBody([], FALSE, TRUE);
     $this->assertSame(409, $this->api($path, ['leaseToken' => 'stale'] + $body)->getStatusCode());
     $this->assertSame(204, $this->postResult($job, $body)->getStatusCode());
+
+    // The repeated upload is a conflict and leaves the stored report alone.
+    $query = $this->container->get('database')->select('sitehealth_page_result', 'r')
+      ->fields('r', ['report_uri'])->condition('scan_run_id', $run->id());
+    $uri = (string) $query->execute()->fetchField();
+    $this->assertFileExists($this->privatePath($uri));
     $this->assertSame(409, $this->postResult($job, $body)->getStatusCode());
+    $this->assertFileExists($this->privatePath($uri));
+    // The rejected upload's own file is gone again.
+    $this->assertSame(
+      [basename($uri)],
+      array_values(array_diff((array) scandir(dirname($this->privatePath($uri))), ['.', '..'])),
+    );
 
     $other = $this->claim();
     $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
@@ -336,7 +348,8 @@ final class AuditResultTest extends SitehealthKernelTestBase {
    * Aggregates average the ok mobile rows and exclude failed pages.
    */
   public function testAggregates(): void {
-    [$project] = $this->prepare(2);
+    [$project, $run] = $this->prepare(2);
+    $db = $this->container->get('database');
     $first = $this->claim();
     $this->postResult($first, $this->auditBody());
     for ($attempt = 1; $attempt <= 3; $attempt++) {
@@ -348,30 +361,24 @@ final class AuditResultTest extends SitehealthKernelTestBase {
       ]);
       $this->assertSame(204, $response->getStatusCode());
     }
-    $runs = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')
-      ->loadByProperties(['project' => $project->id()]);
-    $run = reset($runs);
-    $this->assertInstanceOf(ScanRun::class, $run);
-    $this->assertSame('completed', $run->get('status')->getString());
-    $this->assertSame(1, (int) $run->get('pages_ok')->getString());
-    $this->assertSame(1, (int) $run->get('pages_failed')->getString());
-    $this->assertSame('90.00', $run->get('score_performance')->getString());
+    $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
+    $this->assertInstanceOf(ScanRun::class, $fresh);
+    $this->assertSame('completed', $fresh->get('status')->getString());
+    $this->assertSame(1, (int) $fresh->get('pages_ok')->getString());
+    $this->assertSame(1, (int) $fresh->get('pages_failed')->getString());
+    $this->assertSame('90.00', $fresh->get('score_performance')->getString());
 
-    $failed = $this->container->get('database')->select('sitehealth_page_result', 'r')
+    $failed = $db->select('sitehealth_page_result', 'r')
       ->fields('r')->condition('status', 'failed')->execute()->fetchAssoc();
     $this->assertIsArray($failed);
     $this->assertSame('mobile', $failed['form_factor']);
     $this->assertSame('Browser crashed', $failed['error_reason']);
     $this->assertNull($failed['report_uri']);
-  }
 
-  /**
-   * An audit that failed for good via expiry records one failed page.
-   */
-  public function testFinalFailureViaExpiry(): void {
-    [, $run] = $this->prepare(1);
+    // The same outcome through the other trigger: the only audit of a run
+    // fails for good when its lease expires, so no page could be audited.
+    $expired_run = $this->startAndCrawl($project, ['https://www.example.com/page-0']);
     $job = $this->claim();
-    $db = $this->container->get('database');
     $db->update('sitehealth_job')->fields([
       'attempts' => 3,
       'status' => 'leased',
@@ -381,17 +388,19 @@ final class AuditResultTest extends SitehealthKernelTestBase {
     // Claiming releases expired leases first.
     $this->assertSame(204, $this->api('/api/worker/claim')->getStatusCode());
 
-    $row = $db->select('sitehealth_page_result', 'r')->fields('r')->execute()->fetchAssoc();
+    $row = $db->select('sitehealth_page_result', 'r')->fields('r')
+      ->condition('scan_run_id', $expired_run->id())->execute()->fetchAssoc();
     $this->assertIsArray($row);
     $this->assertSame('failed', $row['status']);
     $this->assertSame('The job lease expired.', $row['error_reason']);
     $this->assertSame('mobile', $row['form_factor']);
-    $fresh = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')->loadUnchanged($run->id());
-    $this->assertInstanceOf(ScanRun::class, $fresh);
-    $this->assertSame('failed', $fresh->get('status')->getString());
-    $this->assertSame('No page could be audited.', $fresh->get('error')->getString());
-    $this->assertSame(1, (int) $fresh->get('pages_failed')->getString());
-    $this->assertSame(0, (int) $fresh->get('pages_ok')->getString());
+    $final = $this->container->get('entity_type.manager')->getStorage('sitehealth_scan_run')
+      ->loadUnchanged($expired_run->id());
+    $this->assertInstanceOf(ScanRun::class, $final);
+    $this->assertSame('failed', $final->get('status')->getString());
+    $this->assertSame('No page could be audited.', $final->get('error')->getString());
+    $this->assertSame(1, (int) $final->get('pages_failed')->getString());
+    $this->assertSame(0, (int) $final->get('pages_ok')->getString());
   }
 
   /**
@@ -459,28 +468,6 @@ final class AuditResultTest extends SitehealthKernelTestBase {
       ->fields('r')->condition('scan_run_id', $run->id())->execute()->fetchAssoc();
     $this->assertIsArray($row);
     $this->assertNull($row['report_uri']);
-  }
-
-  /**
-   * A repeated upload is a conflict and leaves the stored report alone.
-   */
-  public function testRepeatedResultKeepsReport(): void {
-    [, $run] = $this->prepare(2);
-    $job = $this->claim();
-    $body = $this->auditBody([], FALSE, TRUE);
-    $this->assertSame(204, $this->postResult($job, $body)->getStatusCode());
-    $query = $this->container->get('database')->select('sitehealth_page_result', 'r')
-      ->fields('r', ['report_uri'])->condition('scan_run_id', $run->id());
-    $uri = (string) $query->execute()->fetchField();
-    $this->assertFileExists($this->privatePath($uri));
-
-    $this->assertSame(409, $this->postResult($job, $body)->getStatusCode());
-    $this->assertFileExists($this->privatePath($uri));
-    // The rejected upload's own file is gone again.
-    $this->assertSame(
-      [basename($uri)],
-      array_values(array_diff((array) scandir(dirname($this->privatePath($uri))), ['.', '..'])),
-    );
   }
 
   /**

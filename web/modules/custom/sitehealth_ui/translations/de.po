@@ -86,17 +86,168 @@ msgstr "Letzter Scan"
 msgid "@section – @project"
 msgstr "@section – @project"
 
-msgid "Coming soon"
-msgstr "Demnächst verfügbar"
+# src/Controller/AppPageController.php, src/Controller/PagesController.php and
+# src/Controller/ImpactLabelTrait.php (accessibility issues, page detail)
+#
+# The generic words carry a context: without it the msgid could also occur in
+# shipped configuration, which an import writes back.
+msgctxt "Accessibility issues"
+msgid "Status"
+msgstr "Status"
 
-msgid "Every scanned page with its Lighthouse scores will appear here."
-msgstr "Hier erscheint bald jede gescannte Seite mit ihren Lighthouse-Werten."
+msgctxt "Accessibility issues"
+msgid "Open"
+msgstr "Offen"
 
-msgid "Accessibility issues, filterable by rule, severity and status, will appear here."
-msgstr "Hier erscheinen bald die Barrierefreiheits-Probleme, filterbar nach Regel, Schweregrad und Status."
+msgctxt "Accessibility issues"
+msgid "Fixed"
+msgstr "Behoben"
 
-msgid "All scan runs of this project will appear here."
-msgstr "Hier erscheinen bald alle Scans dieses Projekts."
+msgctxt "Accessibility issues"
+msgid "Gone"
+msgstr "Entfallen"
+
+msgctxt "Accessibility issues"
+msgid "All"
+msgstr "Alle"
+
+msgctxt "Accessibility issues"
+msgid "Severity"
+msgstr "Schweregrad"
+
+msgctxt "Accessibility issues"
+msgid "Critical"
+msgstr "Kritisch"
+
+msgctxt "Accessibility issues"
+msgid "Serious"
+msgstr "Schwerwiegend"
+
+msgctxt "Accessibility issues"
+msgid "Moderate"
+msgstr "Mittel"
+
+msgctxt "Accessibility issues"
+msgid "Minor"
+msgstr "Gering"
+
+msgctxt "Accessibility issues"
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgctxt "Accessibility issues"
+msgid "Rule"
+msgstr "Regel"
+
+msgctxt "Accessibility issues"
+msgid "Pages"
+msgstr "Seiten"
+
+msgctxt "Accessibility issues"
+msgid "Elements"
+msgstr "Elemente"
+
+msgctxt "Accessibility issues"
+msgid "Documentation"
+msgstr "Dokumentation"
+
+msgctxt "Accessibility issues"
+msgid "Page"
+msgstr "Seite"
+
+msgctxt "Accessibility issues"
+msgid "Element"
+msgstr "Element"
+
+msgctxt "Accessibility issues"
+msgid "Problem"
+msgstr "Problem"
+
+msgctxt "Accessibility issues"
+msgid "Filters"
+msgstr "Filter"
+
+msgid "Accessibility issues"
+msgstr "Barrierefreiheits-Probleme"
+
+msgid "No issues match these filters."
+msgstr "Keine Probleme passen zu diesen Filtern."
+
+msgid "All rules"
+msgstr "Alle Regeln"
+
+# src/Controller/PagesController.php, src/Controller/ScanHistoryController.php
+# (pages, page detail and scan history)
+#
+# The generic words carry the context "Sitehealth screens" for the same reason
+# as above: without it they would collide with core's catalogue.
+msgid "No completed scan yet."
+msgstr "Noch kein abgeschlossener Scan."
+
+msgid "The scan found no page results."
+msgstr "Der Scan hat keine Seitenergebnisse gefunden."
+
+msgid "Lighthouse audits"
+msgstr "Lighthouse-Prüfungen"
+
+msgid "All Lighthouse audits passed."
+msgstr "Alle Lighthouse-Prüfungen bestanden."
+
+msgid "No result for this page yet."
+msgstr "Noch kein Ergebnis für diese Seite."
+
+msgid "No open accessibility issues."
+msgstr "Keine offenen Barrierefreiheits-Probleme."
+
+msgid "The Lighthouse report is not available."
+msgstr "Der Lighthouse-Bericht ist nicht verfügbar."
+
+msgid "No scan runs yet."
+msgstr "Noch keine Scans."
+
+# Placeholders only: the format string is the same in both languages.
+msgid "@path – @project"
+msgstr "@path – @project"
+
+msgctxt "Sitehealth screens"
+msgid "Path"
+msgstr "Pfad"
+
+msgctxt "Sitehealth screens"
+msgid "Status"
+msgstr "Status"
+
+msgctxt "Sitehealth screens"
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgctxt "Sitehealth screens"
+msgid "Scores"
+msgstr "Werte"
+
+msgctxt "Sitehealth screens"
+msgid "Performance"
+msgstr "Performance"
+
+msgctxt "Sitehealth screens"
+msgid "Best practices"
+msgstr "Best Practices"
+
+msgctxt "Sitehealth screens"
+msgid "SEO"
+msgstr "SEO"
+
+msgctxt "Sitehealth screens"
+msgid "Mobile"
+msgstr "Mobil"
+
+msgctxt "Sitehealth screens"
+msgid "Desktop"
+msgstr "Desktop"
+
+msgctxt "Sitehealth screens"
+msgid "Details"
+msgstr "Details"
 
 # src/Controller/AppPageController.php (dashboard and broken links), src/Form/StartScanForm.php
 msgid "No scan yet."
