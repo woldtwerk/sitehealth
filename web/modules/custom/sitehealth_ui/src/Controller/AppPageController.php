@@ -17,6 +17,8 @@ use Drupal\sitehealth_core\Entity\ScanRun;
 use Drupal\sitehealth_core\Scan\IssueRepository;
 use Drupal\sitehealth_core\Scan\ScanEvents;
 use Drupal\sitehealth_core\Scan\ScanRepository;
+use Drupal\sitehealth_core\Scan\ScoreDelta;
+use Drupal\sitehealth_ui\Form\CancelScanForm;
 use Drupal\sitehealth_ui\Form\StartScanForm;
 use Drupal\sitehealth_ui\Live\SubscriberToken;
 use Drupal\sitehealth_ui\Project\ProjectProviderInterface;
@@ -38,6 +40,7 @@ final class AppPageController extends ControllerBase {
 
   use AutowireTrait;
   use ImpactLabelTrait;
+  use MetricLabelTrait;
   use PageHeaderTrait;
 
   public function __construct(
@@ -160,20 +163,10 @@ final class AppPageController extends ControllerBase {
           && (int) $latest->get('pages_ok')->getString() + (int) $latest->get('pages_failed')->getString() > 0);
       $latest_info['aggregates'] = $aggregates;
       if ($aggregates) {
-        foreach (['score_performance', 'score_accessibility', 'score_best_practices', 'score_seo'] as $field) {
-          $value = $latest->get($field)->getString();
-          $latest_info[$field] = $value === '' ? '—' : $value;
-        }
         foreach (['pages_ok', 'pages_failed', 'issues_open', 'issues_new', 'issues_fixed'] as $field) {
           $latest_info[$field] = (string) (int) $latest->get($field)->getString();
           $labels[$field] = $this->fieldTitle($latest, $field);
         }
-        $labels['scores'] = [
-          'performance' => $this->fieldTitle($latest, 'score_performance'),
-          'accessibility' => $this->fieldTitle($latest, 'score_accessibility'),
-          'best_practices' => $this->fieldTitle($latest, 'score_best_practices'),
-          'seo' => $this->fieldTitle($latest, 'score_seo'),
-        ];
       }
     }
     $crawled_info = NULL;
@@ -184,12 +177,74 @@ final class AppPageController extends ControllerBase {
         'url' => Url::fromRoute('sitehealth_ui.links', ['project' => $project->id()])->toString(),
       ];
     }
+    // The score cards and the trend come from the completed runs: the newest
+    // entry is the latest completed run, the one before it gives the deltas.
+    // The series is covered by the run list tag added above.
+    $history = $this->scanRepository->scoreHistory($project);
+    $score_cards = NULL;
+    $trend_chart = NULL;
+    if ($history !== []) {
+      $newest = $history[count($history) - 1];
+      $previous = count($history) > 1 ? $history[count($history) - 2] : NULL;
+      // The same labels as the scan history, so the metric names agree.
+      $metrics = $this->metricLabels();
+      $cards = [];
+      $metric_props = [];
+      $scores_summary = [];
+      foreach ($metrics as $key => $label) {
+        $score = $newest['scores'][$key] ?? NULL;
+        $cards[] = [
+          'key' => $key,
+          'label' => $label,
+          'score' => $score ?? '—',
+          'delta' => ScoreDelta::format($score, $previous['scores'][$key] ?? NULL),
+        ];
+        $metric_props[] = ['key' => $key, 'label' => $label];
+        $scores_summary[] = $label . ': ' . ($score ?? '—');
+      }
+      $series = [];
+      foreach ($history as $entry) {
+        $point = ['label' => $this->dateFormatter->format($entry['created'], 'short')];
+        foreach (array_keys($metrics) as $key) {
+          $value = $entry['scores'][$key] ?? NULL;
+          $point[$key] = is_numeric($value) ? (float) $value : NULL;
+        }
+        $series[] = $point;
+      }
+      $score_cards = [
+        '#type' => 'component',
+        '#component' => 'sitehealth:score-cards',
+        '#props' => [
+          'title' => (string) $this->t('Latest scores'),
+          'cards' => $cards,
+        ],
+      ];
+      $trend_chart = [
+        '#type' => 'component',
+        '#component' => 'sitehealth:trend-chart',
+        '#props' => [
+          'title' => (string) $this->t('Score trend'),
+          'summary' => (string) $this->t('Latest completed run: @scores.', [
+            '@scores' => implode(', ', $scores_summary),
+          ]),
+          'metrics' => $metric_props,
+          'series' => $series,
+        ],
+      ];
+    }
     // Build the form even while a run is active: a POST of a form that was
     // loaded earlier still has to reach FormBuilder, which then reports the
     // active scan instead of starting a second one.
     $start_form = NULL;
     if ($access->isAllowed()) {
       $start_form = $this->formBuilderService->getForm(StartScanForm::class, $project);
+    }
+    // Build the form whenever there is a run, like the start form: a POST of a
+    // cancel form that was loaded while the run was still active still has to
+    // reach FormBuilder, which then reports that the scan is no longer active.
+    $cancel_form = NULL;
+    if ($access->isAllowed() && $latest !== NULL) {
+      $cancel_form = $this->formBuilderService->getForm(CancelScanForm::class, $project, (int) $latest->id());
     }
 
     $live_url = $this->subscriberToken->isConfigured()
@@ -212,6 +267,8 @@ final class AppPageController extends ControllerBase {
       '#theme' => 'sitehealth_dashboard',
       '#header' => $this->header($this->t('Dashboard'), $project),
       '#no_scan' => $latest === NULL,
+      '#score_cards' => $score_cards,
+      '#trend_chart' => $trend_chart,
       '#latest' => $latest_info,
       '#crawled' => $crawled_info,
       '#issues_url' => Url::fromRoute('sitehealth_ui.accessibility', ['project' => $project->id()])->toString(),
@@ -221,6 +278,7 @@ final class AppPageController extends ControllerBase {
       '#audited' => $audited,
       '#refresh_url' => Url::fromRoute('sitehealth_ui.dashboard', ['project' => $project->id()])->toString(),
       '#start_form' => $active ? NULL : $start_form,
+      '#cancel_form' => $active ? $cancel_form : NULL,
       '#labels' => [
         'last_scan' => (string) $this->t('Last scan'),
         'status' => (string) $this->t('Scan status'),

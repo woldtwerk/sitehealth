@@ -286,6 +286,24 @@ msgstr "Scan in die Warteschlange gestellt."
 msgid "A scan is already active for this project."
 msgstr "Für dieses Projekt läuft bereits ein Scan."
 
+msgid "Cancel scan"
+msgstr "Scan abbrechen"
+
+msgid "Scan cancelled."
+msgstr "Scan abgebrochen."
+
+msgid "The scan is no longer active."
+msgstr "Der Scan läuft nicht mehr."
+
+msgid "Latest scores"
+msgstr "Aktuelle Werte"
+
+msgid "Score trend"
+msgstr "Entwicklung der Werte"
+
+msgid "Latest completed run: @scores."
+msgstr "Letzter abgeschlossener Scan: @scores."
+
 msgid "No crawled scan yet."
 msgstr "Noch kein gecrawlter Scan."
 

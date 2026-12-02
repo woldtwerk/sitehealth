@@ -1,0 +1,62 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Trend chart (recharts)
+status: experimental
+description: 'A recharts line chart of the four Lighthouse scores over the latest scans. Client-rendered below the fold: render it with client:visible, the server markup is empty and the chart hydrates once it scrolls into view.'
+props:
+  type: object
+  properties:
+    title:
+      type: string
+      title: Title
+    summary:
+      type: string
+      title: Summary
+      description: 'One sentence for screen readers, describing the trend and the latest values.'
+    metrics:
+      type: array
+      title: Metrics
+      description: 'The metrics to plot, in reading and legend order.'
+      items:
+        type: object
+        required:
+          - key
+          - label
+        properties:
+          key:
+            type: string
+            title: Metric
+            enum:
+              - performance
+              - accessibility
+              - best_practices
+              - seo
+          label:
+            type: string
+            title: Translated metric name
+    series:
+      type: array
+      title: Measurements
+      description: 'One entry per scan, oldest first.'
+      items:
+        type: object
+        required:
+          - label
+        properties:
+          label:
+            type: string
+            title: Date
+          performance:
+            type: [number, 'null']
+            title: Performance
+          accessibility:
+            type: [number, 'null']
+            title: Accessibility
+          best_practices:
+            type: [number, 'null']
+            title: Best Practices
+          seo:
+            type: [number, 'null']
+            title: SEO
+thirdPartySettings:
+  sdc_islands:
+    client: visible

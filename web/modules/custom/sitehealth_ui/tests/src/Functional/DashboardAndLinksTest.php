@@ -121,9 +121,9 @@ final class DashboardAndLinksTest extends BrowserTestBase {
   }
 
   /**
-   * Posts the dashboard's start form the way htmx does.
+   * Posts a dashboard form the way htmx does.
    */
-  private function submitStartForm(): Response {
+  private function submitDashboardForm(string $button = 'Start scan'): Response {
     $driver = $this->getSession()->getDriver();
     $this->assertInstanceOf(BrowserKitDriver::class, $driver);
     $client = $driver->getClient();
@@ -133,7 +133,7 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $crawler = $client->getCrawler();
     $path = $crawler->filter('form[hx-post]')->attr('hx-post');
     $this->assertIsString($path);
-    $form = $crawler->selectButton('Start scan')->form();
+    $form = $crawler->selectButton($button)->form();
     $url = $this->getAbsoluteUrl($path) . '?_wrapper_format=drupal_htmx';
     $client->request('POST', $url, $form->getPhpValues());
     return $client->getInternalResponse();
@@ -209,7 +209,7 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->assertSession()->elementExists('css', 'form[hx-post]');
     $this->assertSession()->buttonExists('Start scan');
 
-    $response = $this->submitStartForm();
+    $response = $this->submitDashboardForm();
     $this->assertSame(200, $response->getStatusCode());
     $this->assertNull($response->getHeader('Location'));
     $location = json_decode((string) $response->getHeader('HX-Location'), TRUE);
@@ -245,13 +245,71 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
 
     $this->container->get(ScanManager::class)->start($this->project, 'manual', $this->member);
-    $response = $this->submitStartForm();
+    $response = $this->submitDashboardForm();
     $this->assertSame(200, $response->getStatusCode());
     $this->assertNotNull($response->getHeader('HX-Location'));
 
     $this->assertCount(1, $this->runs());
     $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
     $this->assertSession()->pageTextContains('A scan is already active for this project.');
+  }
+
+  /**
+   * A member cancels an active scan: run cancelled, job gone, start again.
+   */
+  public function testMemberCancelsScan(): void {
+    $this->drupalLogin($this->member);
+    $this->actLikeHtmx();
+    $path = '/projects/' . $this->project->id() . '/dashboard';
+
+    $run = $this->container->get(ScanManager::class)->start($this->project, 'manual', $this->member);
+    $this->assertSame('queued', $run->get('status')->getString());
+    $this->assertCount(1, $this->container->get('database')->select('sitehealth_job', 'j')
+      ->fields('j')->execute()?->fetchAll() ?? []);
+
+    $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
+    $this->assertSession()->buttonExists('Cancel scan');
+    $this->assertSession()->buttonNotExists('Start scan');
+
+    $response = $this->submitDashboardForm('Cancel scan');
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertNotNull($response->getHeader('HX-Location'));
+
+    $runs = $this->runs();
+    $run = reset($runs);
+    $this->assertInstanceOf(ScanRun::class, $run);
+    $this->assertSame('cancelled', $run->get('status')->getString());
+    $this->assertNotSame(0, (int) $run->get('finished')->getString());
+    $this->assertSame([], $this->container->get('database')->select('sitehealth_job', 'j')
+      ->fields('j')->execute()?->fetchAll() ?? []);
+
+    // The message is in the session and shows on the page htmx loads next.
+    $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
+    $this->assertSession()->pageTextContains('Scan cancelled.');
+    $this->assertSession()->buttonExists('Start scan');
+    $this->assertSession()->buttonNotExists('Cancel scan');
+
+    // A cancel form loaded while the run was active must not overwrite a run
+    // that finished meanwhile, and must say so instead of doing nothing.
+    $this->container->get(ScanManager::class)->start($this->project, 'manual', $this->member);
+    $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
+    $this->assertSession()->buttonExists('Cancel scan');
+    $runs = $this->runs();
+    $running = end($runs);
+    $this->assertInstanceOf(ScanRun::class, $running);
+    $running->set('status', 'completed')->set('finished', 300)->save();
+
+    $response = $this->submitDashboardForm('Cancel scan');
+    $this->assertSame(200, $response->getStatusCode());
+    $this->assertNotNull($response->getHeader('HX-Location'));
+    $runs = $this->runs();
+    $run = end($runs);
+    $this->assertInstanceOf(ScanRun::class, $run);
+    $this->assertSame('completed', $run->get('status')->getString());
+    $this->assertSame(300, (int) $run->get('finished')->getString());
+
+    $this->drupalGet($path, ['query' => ['_wrapper_format' => 'drupal_htmx']]);
+    $this->assertSession()->pageTextContains('The scan is no longer active.');
   }
 
   /**
@@ -272,7 +330,9 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->container->get(ScanManager::class)->start($this->project, 'manual', $admin);
     $this->drupalGet($path);
     $this->assertSession()->pageTextContains('Queued');
-    $this->assertSession()->elementNotExists('css', 'form[hx-post]');
+    // An active run swaps the start form for the cancel form.
+    $this->assertSession()->buttonNotExists('Start scan');
+    $this->assertSession()->buttonExists('Cancel scan');
     $this->assertSession()->pageTextContains('A scan is currently active.');
     $this->assertSession()->linkExists('Refresh status');
 
@@ -293,13 +353,11 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->drupalGet($path);
     $this->assertSession()->pageTextContains('Completed');
     $this->assertSession()->pageTextContains('7');
-    foreach (['Performance score', 'Accessibility score', 'Best practices score', 'SEO score',
-      'Pages scanned successfully', 'Pages failed', 'Open issues', 'New issues', 'Fixed issues',
-    ] as $label) {
+    foreach (['Pages scanned successfully', 'Pages failed', 'Open issues', 'New issues', 'Fixed issues'] as $label) {
       $this->assertSession()->pageTextContains($label);
     }
-    $this->assertSession()->pageTextContains('87.50');
-    $this->assertSession()->pageTextContains('—');
+    // The scores are props of the score cards and the trend chart, not server
+    // text of this template: a test site renders no island.
     $this->assertSession()->pageTextContains('Broken links found: 1');
     $this->assertSession()->linkByHrefExists('/projects/' . $this->project->id() . '/links');
 
@@ -308,7 +366,6 @@ final class DashboardAndLinksTest extends BrowserTestBase {
     $this->drupalGet($path);
     $this->assertSession()->pageTextContains('Failed');
     $this->assertSession()->pageTextContains('No page could be audited.');
-    $this->assertSession()->pageTextContains('87.50');
   }
 
   /**

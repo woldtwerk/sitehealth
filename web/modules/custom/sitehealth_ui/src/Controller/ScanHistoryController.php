@@ -13,6 +13,7 @@ use Drupal\Core\Url;
 use Drupal\sitehealth_core\Entity\Project;
 use Drupal\sitehealth_core\Entity\ScanRun;
 use Drupal\sitehealth_core\Scan\ScanRepository;
+use Drupal\sitehealth_core\Scan\ScoreDelta;
 use Drupal\user\UserInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,17 +29,13 @@ use Symfony\Component\HttpFoundation\Request;
 final class ScanHistoryController extends ControllerBase {
 
   use AutowireTrait;
+  use MetricLabelTrait;
   use PageHeaderTrait;
 
   /**
    * The rows of one history page.
    */
   private const PAGE_SIZE = 25;
-
-  /**
-   * The score keys, in display order.
-   */
-  private const METRICS = ['performance', 'accessibility', 'best_practices', 'seo'];
 
   public function __construct(
     private readonly ScanRepository $scanRepository,
@@ -117,7 +114,7 @@ final class ScanHistoryController extends ControllerBase {
         $scores[$key] = [
           'value' => $aggregates ? ($value === '' ? '—' : $value) : '—',
           'delta' => $aggregates && $entry['previous'] !== NULL
-            ? $this->delta($value, $entry['previous'][$key] ?? NULL)
+            ? ScoreDelta::format($value, $entry['previous'][$key] ?? NULL)
             : NULL,
         ];
       }
@@ -186,25 +183,6 @@ final class ScanHistoryController extends ControllerBase {
   }
 
   /**
-   * The delta of a score to the previous completed run, or NULL.
-   *
-   * Text with a sign, so a change is not conveyed by colour alone. Without a
-   * value on either side there is no delta.
-   */
-  private function delta(string $current, ?string $previous): ?string {
-    if ($current === '' || $previous === NULL || $previous === '') {
-      return NULL;
-    }
-    $delta = round((float) $current - (float) $previous, 2);
-    // Rounding noise below half a hundredth is no change.
-    if (abs($delta) < 0.005) {
-      return '±0';
-    }
-    $magnitude = rtrim(rtrim(number_format(abs($delta), 2, '.', ''), '0'), '.');
-    return ($delta > 0 ? '+' : "\u{2212}") . $magnitude;
-  }
-
-  /**
    * A short date, only when the timestamp is set.
    */
   private function date(ScanRun $run, string $field): ?string {
@@ -233,32 +211,6 @@ final class ScanHistoryController extends ControllerBase {
   private function fieldTitle(array $definitions, string $field): string {
     $label = ($definitions[$field] ?? NULL)?->getLabel();
     return is_string($label) || $label instanceof \Stringable ? (string) $label : $field;
-  }
-
-  /**
-   * The translated label of a score, by its key.
-   */
-  private function metricLabel(string $key): string {
-    return (string) match ($key) {
-      'accessibility' => $this->t('Accessibility'),
-      'best_practices' => $this->t('Best practices', [], ['context' => 'Sitehealth screens']),
-      'seo' => $this->t('SEO', [], ['context' => 'Sitehealth screens']),
-      default => $this->t('Performance', [], ['context' => 'Sitehealth screens']),
-    };
-  }
-
-  /**
-   * The labels of the four scores, keyed like the scores themselves.
-   *
-   * @return array<string, string>
-   *   The labels.
-   */
-  private function metricLabels(): array {
-    $labels = [];
-    foreach (self::METRICS as $key) {
-      $labels[$key] = $this->metricLabel($key);
-    }
-    return $labels;
   }
 
 }

@@ -117,15 +117,62 @@ final class ScanRepositoryTest extends SitehealthKernelTestBase {
   }
 
   /**
-   * Creates a run with an explicit timestamp for deterministic ordering.
+   * The completed runs for the charts: oldest first, newest N, one project.
    */
-  private function createRun(Project $project, string $status, int $created, int $pages = 0): ScanRun {
-    $run = ScanRun::create([
+  public function testScoreHistory(): void {
+    $project = $this->createProject();
+    $repository = $this->container->get(ScanRepository::class);
+
+    // Nothing completed yet.
+    $this->assertSame([], $repository->scoreHistory($project));
+
+    // Five completed runs with scores; the newer queued and failed runs stay
+    // out of the chart.
+    for ($i = 1; $i <= 5; $i++) {
+      $this->createRun($project, 'completed', $i * 100, 0, [
+        'performance' => sprintf('%d.00', 70 + $i),
+        'seo' => sprintf('%d.00', 50 + $i),
+      ]);
+    }
+    $this->createRun($project, 'queued', 600);
+    $this->createRun($project, 'failed', 700);
+
+    // Oldest first, in the shape of the run's scores.
+    $history = $repository->scoreHistory($project);
+    $this->assertSame([100, 200, 300, 400, 500], array_column($history, 'created'));
+    $this->assertSame([
+      'performance' => '75.00',
+      'accessibility' => NULL,
+      'best_practices' => NULL,
+      'seo' => '55.00',
+    ], $history[4]['scores']);
+
+    // The limit keeps the newest runs, still oldest first.
+    $this->assertSame([400, 500], array_column($repository->scoreHistory($project, 2), 'created'));
+
+    // Runs of another project are not mixed in.
+    $other = $this->createProject('Other');
+    $this->createRun($other, 'completed', 800, 0, ['performance' => '99.00']);
+    $this->assertSame([800], array_column($repository->scoreHistory($other), 'created'));
+  }
+
+  /**
+   * Creates a run with an explicit timestamp for deterministic ordering.
+   *
+   * @param array<string, string> $scores
+   *   The scores, keyed without the `score_` prefix.
+   */
+  private function createRun(Project $project, string $status, int $created, int $pages = 0, array $scores = []): ScanRun {
+    $values = [
       'project' => $project->id(),
       'status' => $status,
       'created' => $created,
       'pages_total' => $pages,
-    ]);
+    ];
+    foreach ($scores as $key => $score) {
+      $values['score_' . $key] = $score;
+    }
+    $run = ScanRun::create($values);
     $run->save();
     return $run;
   }

@@ -6,6 +6,10 @@
  * Available variables:
  * - header: The page header component (breadcrumb and <h1>).
  * - no_scan: Whether the project has no run at all.
+ * - score_cards: The four score cards of the latest completed run, or NULL
+ *   without a completed run.
+ * - trend_chart: The score trend chart of the last completed runs, or NULL
+ *   without a completed run.
  * - latest: The newest run's status, trigger, triggerer, dates, page count,
  *   error and, when they exist, its aggregates, or NULL.
  * - crawled: The newest crawled run's date, broken link count and the URL of
@@ -17,12 +21,13 @@
  * - audited: "Audited pages: x of y" for a running run with pages, or NULL.
  * - refresh_url: The dashboard URL of the refresh-status link and region.
  * - start_form: The rendered StartScanForm, or NULL.
+ * - cancel_form: The rendered CancelScanForm of the active run, or NULL.
  * - labels: Translated strings.
  *
- * Plain server markup, no island: the start form is an htmx form. With the
- * hub configured, an empty trigger element next to #sitehealth-dashboard
- * refreshes that region, so no dashboard descendant inherits htmx's request
- * attributes.
+ * Plain server markup, no island of its own: the forms are htmx forms and the
+ * score cards and chart are component render arrays. With the hub configured,
+ * an empty trigger element next to #sitehealth-dashboard refreshes that region,
+ * so no dashboard descendant inherits htmx's request attributes.
  */
 #}
 {{ header }}
@@ -30,6 +35,12 @@
   <div data-sitehealth-live="{{ live_url }}" data-sitehealth-live-active="{{ live_active ? '1' : '0' }}">
 {% endif %}
 <div id="sitehealth-dashboard">
+  {% if score_cards %}
+    <div class="mt-4">{{ score_cards }}</div>
+  {% endif %}
+  {% if trend_chart %}
+    <div class="mt-4">{{ trend_chart }}</div>
+  {% endif %}
   {% if no_scan %}
     <p class="mt-4 text-sm text-muted-foreground">{{ labels.no_scan }}</p>
   {% endif %}
@@ -78,22 +89,6 @@
       {% if latest.aggregates %}
         <dl class="mt-3 grid gap-x-8 gap-y-2 border-t pt-3 sm:grid-cols-2">
           <div>
-            <dt class="text-muted-foreground">{{ labels.scores.performance }}</dt>
-            <dd class="font-medium tabular-nums">{{ latest.score_performance }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted-foreground">{{ labels.scores.accessibility }}</dt>
-            <dd class="font-medium tabular-nums">{{ latest.score_accessibility }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted-foreground">{{ labels.scores.best_practices }}</dt>
-            <dd class="font-medium tabular-nums">{{ latest.score_best_practices }}</dd>
-          </div>
-          <div>
-            <dt class="text-muted-foreground">{{ labels.scores.seo }}</dt>
-            <dd class="font-medium tabular-nums">{{ latest.score_seo }}</dd>
-          </div>
-          <div>
             <dt class="text-muted-foreground">{{ labels.pages_ok }}</dt>
             <dd class="tabular-nums">{{ latest.pages_ok }}</dd>
           </div>
@@ -133,6 +128,9 @@
         <a href="{{ refresh_url }}" class="underline-offset-4 hover:underline focus-visible:underline">{{ labels.refresh }}</a>
       {% endif %}
     </p>
+    {% if cancel_form %}
+      <div class="drupal-admin mt-4">{{ cancel_form }}</div>
+    {% endif %}
   {% elseif start_form %}
     <div class="drupal-admin mt-4">{{ start_form }}</div>
   {% endif %}

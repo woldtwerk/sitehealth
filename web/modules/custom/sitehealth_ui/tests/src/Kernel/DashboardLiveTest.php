@@ -64,6 +64,78 @@ final class DashboardLiveTest extends LiveKernelTestBase {
   }
 
   /**
+   * The score cards, the trend chart and the cancel form reach the region.
+   *
+   * A template variable that hook_theme() does not declare is dropped before
+   * the template, so the widgets would disappear without any error. They must
+   * also sit inside #sitehealth-dashboard, which the Mercure refresh replaces.
+   */
+  public function testDashboardWidgetsRenderInTheRegion(): void {
+    $html = $this->renderDashboard(TRUE, [
+      '#score_cards' => ['#markup' => '<p id="sitehealth-test-cards">Latest scores</p>'],
+      '#trend_chart' => ['#markup' => '<p id="sitehealth-test-chart">Score trend</p>'],
+      '#cancel_form' => ['#markup' => '<p id="sitehealth-test-cancel">Cancel scan</p>'],
+    ]);
+
+    foreach (['sitehealth-test-cards', 'sitehealth-test-chart', 'sitehealth-test-cancel'] as $id) {
+      $this->node($html, '//*[@id="sitehealth-dashboard"]//*[@id="' . $id . '"]');
+    }
+  }
+
+  /**
+   * The widgets follow the completed runs: newest scores, delta, series.
+   *
+   * The template only passes the widgets on: the props come from the
+   * controller, where the latest completed run gives the scores and the one
+   * before it the delta.
+   */
+  public function testScoreWidgetsFollowTheCompletedRuns(): void {
+    $account = User::load(1);
+    $this->assertInstanceOf(UserInterface::class, $account);
+    $this->container->get('current_user')->setAccount($account);
+    // The dashboard formats the run dates with the "short" date format.
+    $this->installConfig(['system']);
+    $project = $this->createProject();
+
+    foreach ([[1000, '80.00'], [2000, '87.50']] as [$created, $performance]) {
+      $run = ScanRun::create([
+        'project' => $project->id(),
+        'status' => 'completed',
+        'created' => $created,
+        'score_performance' => $performance,
+      ]);
+      $run->save();
+    }
+
+    $build = $this->controller()->dashboard($project);
+    $cards = $build['#score_cards']['#props']['cards'];
+    $this->assertSame('Latest scores', $build['#score_cards']['#props']['title']);
+    $by_key = array_column($cards, NULL, 'key');
+    $this->assertSame(['performance', 'accessibility', 'best_practices', 'seo'], array_column($cards, 'key'));
+    $this->assertSame('87.50', $by_key['performance']['score']);
+    $this->assertSame('+7.5', $by_key['performance']['delta']);
+    // A score the runs do not have is no score and no delta.
+    $this->assertSame('—', $by_key['accessibility']['score']);
+    $this->assertNull($by_key['accessibility']['delta']);
+
+    $chart = $build['#trend_chart']['#props'];
+    $this->assertSame('Score trend', $chart['title']);
+    $this->assertStringContainsString('87.50', $chart['summary']);
+    $this->assertSame(['performance', 'accessibility', 'best_practices', 'seo'], array_column($chart['metrics'], 'key'));
+    $this->assertCount(2, $chart['series']);
+    $this->assertSame([80.0, 87.5], array_column($chart['series'], 'performance'));
+    $this->assertSame([NULL, NULL], array_column($chart['series'], 'accessibility'));
+
+    // Without a completed run there is nothing to show.
+    $unscanned = $this->createProject('Unscanned');
+    $queued = ScanRun::create(['project' => $unscanned->id(), 'status' => 'queued', 'created' => 3000]);
+    $queued->save();
+    $build = $this->controller()->dashboard($unscanned);
+    $this->assertNull($build['#score_cards']);
+    $this->assertNull($build['#trend_chart']);
+  }
+
+  /**
    * No dashboard descendant inherits htmx's request attributes.
    */
   public function testRequestAttributesAreNotInherited(): void {

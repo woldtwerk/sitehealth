@@ -1,4 +1,4 @@
-# Handoff: Sitehealth (state 2026-12-01)
+# Handoff: Sitehealth (state 2026-12-02)
 
 Internal UEBERBIT tool to scan websites (crawl, Lighthouse, axe, broken links)
 with projects, scores and trends. Spec: `docs/sitehealth-spec.md`. Shell/admin
@@ -6,12 +6,13 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 
 ## Where things stand
 
-- Committed: spec steps 1 to 4 and the dashboard and broken links screens.
-  `main` is 6 commits ahead of `origin`; nothing pushed.
-- **Uncommitted:** the remaining step 5 tables (accessibility issues, pages, page
-  detail, scan history) and step 6 (retention cron).
-- **Open on the uncommitted work:** the audit is done (1 medium, 5 low findings,
-  below); all six are fixed in the working tree.
+- Committed: spec steps 1 to 6 and every screen. Step 5 is complete with the
+  score cards, the trend chart and the cancel button. `main` is 8 commits ahead
+  of `origin`; nothing pushed.
+- The audit of the screens (1 medium, 5 low findings) is fixed and committed;
+  the dashboard feature then went through its own audit and advisor review, and
+  the two gaps they raised are closed (the stale cancel form is built like the
+  start form, and the metric labels are shared with the scan history).
 - An untracked `session-*.md` in the repository root is not part of the work; do
   not commit it.
 
@@ -25,10 +26,10 @@ findings and pitfalls: `misc/ai/plans/drupal-admin-theme-app-shell.md`.
 | 4a. Lighthouse/axe, issues, aggregation | done, see `misc/ai/plans/audit-lighthouse-axe.md` | `feat: :sparkles: audit pages with Lighthouse and axe` |
 | 4b. Live scan status through Mercure | done, see `misc/ai/plans/mercure-live-status.md` | `feat: :sparkles: update the dashboard live through Mercure` |
 | 5. UI: shell, navigation, admin pages, projects, favicon, project form island, toasts, dashboard (`dashboard-scan.md`), broken links | done | `7c59d51`, `75280b4`, `d50467f`, `f41e495`, `feat: :sparkles: start scans from the dashboard and list broken links` |
-| 5. UI: accessibility issues, see `misc/ai/plans/issues-screen.md` | built, not committed | – |
-| 5. UI: pages, page detail, scan history, see `misc/ai/plans/pages-history.md` | built, not committed | – |
-| 5. UI: dashboard score cards with deltas, trend chart, cancel button | not started | – |
-| 6. Retention cron, see `misc/ai/plans/retention-cron.md` | built, not committed | – |
+| 5. UI: accessibility issues, see `misc/ai/plans/issues-screen.md` | done | `feat: :sparkles: add the accessibility, pages and scan history screens` |
+| 5. UI: pages, page detail, scan history, see `misc/ai/plans/pages-history.md` | done | same commit |
+| 5. UI: dashboard score cards with deltas, trend chart, cancel button | done | `feat: :sparkles: add score cards, a trend chart and a cancel button to the dashboard` |
+| 6. Retention cron, see `misc/ai/plans/retention-cron.md` | done | `feat: :sparkles: expire page results and reports after twelve months` |
 
 Other commits: `d160eac` (spec + plan), `9155002` (config export, 163 files).
 Gitmoji style, subject line only. Recent commits are authored as `woldtwerk`,
@@ -76,6 +77,16 @@ earlier notes named the UEBERBIT identity: confirm which one to use.
   `hidden.module.css` overridden (`.visually-hidden` re-added in a layer).
 
 ### Verified
+- 2026-12-02, dashboard widgets: `sitehealth_core` 178 tests / 2613 assertions,
+  `sitehealth_ui` kernel+unit 40 / 629, `DashboardAndLinksTest` 7 / 172,
+  `ScanHistoryTest` 4 / 82, theme vitest 17 / 17, phpstan clean on the changed
+  sources, phpcs clean on every changed file, `msgfmt` clean, asset build with
+  the browser and server island builds free of external imports. In a real
+  browser (logged in as uid 1) the cards show the scores, the deltas and the
+  rings, the chart draws four lines with axes and legend, and the console stays
+  empty. The cancel flow was checked functionally: run cancelled, jobs gone,
+  start form back; a stale cancel on a finished run reports instead of
+  overwriting it.
 - 2026-12-01, with the uncommitted work: all 63 PHPUnit classes under
   `modules/custom` pass (`run-tests.sh --concurrency 4`; it exits 1 on
   doc-comment deprecations in older test classes). phpcs is clean on the changed
@@ -110,6 +121,12 @@ earlier notes named the UEBERBIT identity: confirm which one to use.
 - Table filters and sorting are links, not GET forms. Accessibility issues are
   grouped by rule; a rule opens its affected elements.
 - The pages list shows the newest **completed** run.
+- The dashboard's cards and chart also follow the completed runs: the scan box
+  keeps the newest run (which may be running), the widgets keep the newest
+  completed one with the run before it for the delta.
+- The trend chart is client-rendered (`client:visible`) because recharts 3
+  measures its container in an effect and renders an empty chart on the server.
+  No chart without JavaScript; the heading and the accessible summary stay.
 
 ## Open
 
@@ -136,14 +153,16 @@ earlier notes named the UEBERBIT identity: confirm which one to use.
   lazy island, commit there.
 
 ### Next work (recommended order)
-1. Fix the audit findings worth fixing, rerun the checks, commit (suggested: issues screen with
-   pages and history, retention separately; they share `de.po`, the controller
-   and both READMEs).
-2. Layout of the new tables: the scan history (12 columns) scrolls sideways on a
+1. Layout of the new tables: the scan history (12 columns) scrolls sideways on a
    1360 px window, long selectors wrap mid-word, table links are only underlined
    on hover.
-3. Rest of step 5: score cards with deltas and trend chart on the dashboard
-   (React islands), cancel button.
+2. Cheap follow-ups the reviews named: a composite index
+   `sitehealth_scan_run (project, created)` for the three dashboard queries (the
+   existing index covers page results, not runs), the missing root
+   `tsconfig.json` the theme tsconfig extends, and the two >130-char lines in
+   `FormIslandProps.php` that make `pnpm lint:php` red at HEAD.
+3. The untested cancel re-check: nothing proves that a member removed between
+   rendering the cancel form and submitting it gets a 403 (the code re-checks).
 
 ### Audit of the uncommitted work (2026-12-01)
 No access, cross-project, XSS, cache, retention or translation problem found.

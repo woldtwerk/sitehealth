@@ -366,6 +366,50 @@ final class ScanRepository {
   }
 
   /**
+   * The newest completed runs of a project, oldest first, with their scores.
+   *
+   * The dashboard charts and the comparison cards read this: the line of a
+   * score over the last runs, and the change the cards show. Only completed
+   * runs are in it, so a running or failed run never breaks the line. One
+   * entity query for the IDs, one loadMultiple() for the runs. Saving a run
+   * invalidates the list tag `sitehealth_scan_run_list`.
+   *
+   * @param \Drupal\sitehealth_core\Entity\Project $project
+   *   The project.
+   * @param int $limit
+   *   How many of the newest completed runs to return.
+   *
+   * @return list<array{created: int, scores: array<string, string|null>}>
+   *   The runs oldest first, with the four scores keyed without their
+   *   `score_` prefix.
+   */
+  public function scoreHistory(Project $project, int $limit = 12): array {
+    $storage = $this->entityTypeManager->getStorage('sitehealth_scan_run');
+    $ids = $storage->getQuery()
+      ->accessCheck(FALSE)
+      ->condition('project', $project->id())
+      ->condition('status', 'completed')
+      ->sort('created', 'DESC')
+      ->sort('id', 'DESC')
+      ->range(0, $limit)
+      ->execute();
+    $loaded = $storage->loadMultiple($ids);
+
+    // The query returns the newest first; the chart reads left to right.
+    $history = [];
+    foreach (array_reverse($ids) as $id) {
+      $run = $loaded[$id] ?? NULL;
+      if ($run instanceof ScanRun) {
+        $history[] = [
+          'created' => (int) $run->get('created')->getString(),
+          'scores' => self::runScores($run),
+        ];
+      }
+    }
+    return $history;
+  }
+
+  /**
    * Loads the newest run of a project, optionally limited by status or crawl.
    */
   private function newestRun(Project $project, ?string $status = NULL, bool $crawled = FALSE): ?ScanRun {

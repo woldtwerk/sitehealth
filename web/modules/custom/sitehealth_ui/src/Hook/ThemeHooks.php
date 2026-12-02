@@ -41,6 +41,8 @@ final class ThemeHooks {
         'variables' => [
           'header' => NULL,
           'no_scan' => FALSE,
+          'score_cards' => NULL,
+          'trend_chart' => NULL,
           'latest' => NULL,
           'crawled' => NULL,
           'issues_url' => NULL,
@@ -50,6 +52,7 @@ final class ThemeHooks {
           'audited' => NULL,
           'refresh_url' => NULL,
           'start_form' => NULL,
+          'cancel_form' => NULL,
           'labels' => [],
         ],
         'template' => 'sitehealth-dashboard',

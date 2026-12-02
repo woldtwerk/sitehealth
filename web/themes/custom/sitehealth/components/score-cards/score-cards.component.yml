@@ -1,0 +1,39 @@
+$schema: https://git.drupalcode.org/project/drupal/-/raw/HEAD/core/assets/schemas/v1/metadata.schema.json
+name: Score cards (shadcn/ui)
+status: experimental
+description: 'Four Lighthouse score cards with a decorative score ring, the value and the change to the run before it. Server HTML only: no client directive.'
+props:
+  type: object
+  properties:
+    title:
+      type: string
+      title: Title
+    cards:
+      type: array
+      title: Score cards
+      items:
+        type: object
+        required:
+          - key
+          - label
+          - score
+        properties:
+          key:
+            type: string
+            title: Metric
+            enum:
+              - performance
+              - accessibility
+              - best_practices
+              - seo
+          label:
+            type: string
+            title: Translated metric name
+          score:
+            type: string
+            title: Score
+            description: 'Current score ("90.00"), or "—" when there is none.'
+          delta:
+            type: [string, 'null']
+            title: Change
+            description: 'Change to the previous score ("+3", "−2", "±0"), or null.'

@@ -63,6 +63,37 @@ export const bundle = [
   '@standard-schema',
   'react-hook-form',
   'zod',
+  // Trend chart: recharts 3.x and its production closure (the d3 modules
+  // through victory-vendor, the Redux store and es-toolkit). Version 3
+  // measures its container in an effect and renders an empty chart on the
+  // server, which is why sitehealth:trend-chart is a client:visible island.
+  // The packages are still bundled so the browser build has no bare import.
+  'recharts',
+  'victory-vendor',
+  'd3-array',
+  'd3-color',
+  'd3-ease',
+  'd3-format',
+  'd3-interpolate',
+  'd3-path',
+  'd3-scale',
+  'd3-shape',
+  'd3-time',
+  'd3-time-format',
+  'd3-timer',
+  'decimal.js-light',
+  'es-toolkit',
+  'eventemitter3',
+  'immer',
+  'internmap',
+  'react-is',
+  'react-redux',
+  'redux',
+  'redux-thunk',
+  'reselect',
+  'tiny-invariant',
+  'use-sync-external-store',
+  '@reduxjs/toolkit',
 ]
 
 const SERVER_EXPORTS = `
