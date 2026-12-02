@@ -148,7 +148,11 @@ final class FormIslandProps {
       default => NULL,
     };
     if ($kind === NULL) {
-      throw new \LogicException(sprintf('The element "%s" of type "%s" is not supported by the form island.', self::string($el['#name'] ?? ''), $type));
+      throw new \LogicException(sprintf(
+        'The element "%s" of type "%s" is not supported by the form island.',
+        self::string($el['#name'] ?? ''),
+        $type,
+      ));
     }
     $errors = $el['#errors'] ?? NULL;
     $field = [
@@ -186,7 +190,10 @@ final class FormIslandProps {
         $options = [];
         foreach (is_array($el['#options'] ?? NULL) ? $el['#options'] : [] as $value => $label) {
           if (is_array($label)) {
-            throw new \LogicException(sprintf('The select "%s" has option groups, which the form island does not support.', $field['name']));
+            throw new \LogicException(sprintf(
+              'The select "%s" has option groups, which the form island does not support.',
+              $field['name'],
+            ));
           }
           $options[] = ['value' => (string) $value, 'label' => self::string($label)];
         }
